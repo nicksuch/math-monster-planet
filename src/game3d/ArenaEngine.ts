@@ -86,7 +86,7 @@ export class ArenaEngine {
     this.checkpointPoints = built.checkpointPoints;
 
     this.effects = new EffectsManager(this.scene);
-    this.enemies = new EnemyManager(this.scene, this.effects);
+    this.enemies = new EnemyManager(this.scene, this.effects, this.colliders, this.arenaRadius);
     this.weapon = new WeaponSystem(this.scene, this.camera);
     this.player = new PlayerController(built.spawnPoint);
 
@@ -420,8 +420,14 @@ export class ArenaEngine {
       // On desktop, don't let enemies shoot the player until mouse aim is locked (controls active)
       const controlsActive = this.pointerLocked || this.options.touchAimAssist;
       if (controlsActive) {
-        this.enemies.update(dt, this.elapsed, this.player.position, this.options.zenMode, (dmg) =>
-          this.handlePlayerHit(dmg),
+        this.enemies.update(
+          dt,
+          this.elapsed,
+          this.player.position,
+          this.colliders,
+          this.arenaRadius,
+          this.options.zenMode,
+          (dmg) => this.handlePlayerHit(dmg),
         );
       }
       this.effects.update(dt);

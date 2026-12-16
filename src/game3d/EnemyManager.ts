@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { TargetedSquadInfo } from '../types/combat';
+import type { BoxCollider } from './LevelBuilder';
 import { EffectsManager } from './EffectsManager';
 import { soundEngine } from '../engine/audio';
 
@@ -14,6 +15,7 @@ export interface AlienEnemy {
   maxHp: number;
   homePos: THREE.Vector3;
   strafeAngle: number;
+  strafeDir: 1 | -1;
   strafeRadius: number;
   fireCooldown: number;
   staggerTimer: number;
@@ -55,7 +57,7 @@ const ADDARA_M1_SQUADS: SquadSpawnConfig[] = [
     label: 'Alpha Squad',
     colorHex: 0xf59e0b,
     colorCss: '#f59e0b',
-    center: [-14, 15],
+    center: [-10, 17],
     count: 3,
     seed: 101,
   },
@@ -64,7 +66,7 @@ const ADDARA_M1_SQUADS: SquadSpawnConfig[] = [
     label: 'Beta Squad',
     colorHex: 0x10b981,
     colorCss: '#10b981',
-    center: [16, 8],
+    center: [10, 16],
     count: 4,
     seed: 202,
   },
@@ -73,7 +75,7 @@ const ADDARA_M1_SQUADS: SquadSpawnConfig[] = [
     label: 'Gamma Squad',
     colorHex: 0x06b6d4,
     colorCss: '#06b6d4',
-    center: [-16, -12],
+    center: [-18, -14],
     count: 4,
     seed: 303,
   },
@@ -82,7 +84,7 @@ const ADDARA_M1_SQUADS: SquadSpawnConfig[] = [
     label: 'Delta Squad',
     colorHex: 0xa855f7,
     colorCss: '#a855f7',
-    center: [12, -20],
+    center: [16, -16],
     count: 4,
     seed: 404,
   },
@@ -97,13 +99,13 @@ export class EnemyManager {
   private totalEnemyCount = 0;
   private orbGeo = new THREE.SphereGeometry(0.24, 10, 10);
 
-  constructor(scene: THREE.Scene, effects: EffectsManager) {
+  constructor(scene: THREE.Scene, effects: EffectsManager, colliders: BoxCollider[], arenaRadius: number) {
     this.scene = scene;
     this.effects = effects;
-    this.spawnAddaraSquads();
+    this.spawnAddaraSquads(colliders, arenaRadius);
   }
 
-  private spawnAddaraSquads() {
+  private spawnAddaraSquads(colliders: BoxCollider[], arenaRadius: number) {
     for (const cfg of ADDARA_M1_SQUADS) {
       const memberIds: string[] = [];
 
@@ -116,7 +118,11 @@ export class EnemyManager {
         const id = `${cfg.squadId}-${i}`;
         memberIds.push(id);
 
-        const alien = this.createAlienMesh(id, cfg.squadId, isBrute, cfg.colorHex, new THREE.Vector3(x, 0, z), angle);
+        const spawnPos = new THREE.Vector3(x, 0, z);
+        const radius = (isBrute ? 1.05 : 0.8) + 0.35;
+        this.resolveEnemyWorldCollision(spawnPos, radius, colliders, arenaRadius);
+
+        const alien = this.createAlienMesh(id, cfg.squadId, isBrute, cfg.colorHex, spawnPos, angle);
         this.enemies.push(alien);
         this.scene.add(alien.group);
       }
@@ -239,6 +245,7 @@ export class EnemyManager {
       maxHp: isBrute ? 100 : 65,
       homePos: homePos.clone(),
       strafeAngle: startAngle,
+      strafeDir: 1,
       strafeRadius: 2.2,
       fireCooldown: 1.5 + Math.random() * 2.5,
       staggerTimer: 0,
@@ -358,6 +365,8 @@ export class EnemyManager {
     dt: number,
     elapsed: number,
     playerPos: THREE.Vector3,
+    colliders: BoxCollider[],
+    arenaRadius: number,
     zenMode: boolean,
     onPlayerHit: (damage: number) => void,
   ) {
@@ -365,14 +374,23 @@ export class EnemyManager {
     for (const enemy of this.enemies) {
       if (!enemy.alive) continue;
 
+      const squad = this.squads.get(enemy.squadId);
+      const bodyRadius = (enemy.isBrute ? 1.05 : 0.8) + (squad?.shieldLocked ? 0.35 : 0);
+
       if (enemy.staggerTimer > 0) {
         enemy.staggerTimer -= dt;
         enemy.group.rotation.z = Math.sin(elapsed * 26) * 0.22;
       } else {
         enemy.group.rotation.z = 0;
-        enemy.strafeAngle += dt * (enemy.isBrute ? 0.55 : 0.85);
+        enemy.strafeAngle += dt * (enemy.isBrute ? 0.55 : 0.85) * enemy.strafeDir;
         enemy.group.position.x = enemy.homePos.x + Math.cos(enemy.strafeAngle) * enemy.strafeRadius;
         enemy.group.position.z = enemy.homePos.z + Math.sin(enemy.strafeAngle) * enemy.strafeRadius;
+      }
+
+      // Resolve solid collision against world cover boxes & arena perimeter
+      const hitWall = this.resolveEnemyWorldCollision(enemy.group.position, bodyRadius, colliders, arenaRadius);
+      if (hitWall && enemy.staggerTimer <= 0) {
+        enemy.strafeDir = enemy.strafeDir === 1 ? -1 : 1;
       }
 
       // Gentle hover bob + face player
@@ -419,13 +437,37 @@ export class EnemyManager {
       }
     }
 
-    // Update enemy plasma orbs
+    // Update enemy plasma orbs (blocked by cover boxes!)
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const proj = this.projectiles[i];
       proj.life -= dt;
       proj.mesh.position.addScaledVector(proj.velocity, dt);
 
-      const distToPlayer = proj.mesh.position.distanceTo(playerPos);
+      const p = proj.mesh.position;
+      let hitCover = false;
+      for (const box of colliders) {
+        if (
+          p.x >= box.minX &&
+          p.x <= box.maxX &&
+          p.z >= box.minZ &&
+          p.z <= box.maxZ &&
+          p.y >= box.minY &&
+          p.y <= box.maxY
+        ) {
+          hitCover = true;
+          break;
+        }
+      }
+
+      if (hitCover) {
+        this.effects.spawnDeflectSparks(p.clone(), 0x94a3b8);
+        this.scene.remove(proj.mesh);
+        (proj.mesh.material as THREE.Material).dispose();
+        this.projectiles.splice(i, 1);
+        continue;
+      }
+
+      const distToPlayer = p.distanceTo(playerPos);
       if (distToPlayer < 1.15) {
         this.scene.remove(proj.mesh);
         (proj.mesh.material as THREE.Material).dispose();
@@ -440,6 +482,43 @@ export class EnemyManager {
         this.projectiles.splice(i, 1);
       }
     }
+  }
+
+  private resolveEnemyWorldCollision(
+    pos: THREE.Vector3,
+    radius: number,
+    colliders: BoxCollider[],
+    arenaRadius: number,
+  ): boolean {
+    let collided = false;
+
+    // Keep inside canyon perimeter
+    const dist = Math.hypot(pos.x, pos.z);
+    if (dist > arenaRadius - radius) {
+      const scale = (arenaRadius - radius) / dist;
+      pos.x *= scale;
+      pos.z *= scale;
+      collided = true;
+    }
+
+    // Push out of solid ground-level cover boxes & platform walls
+    for (const box of colliders) {
+      if (box.minY > 2.2) continue;
+      const nearestX = Math.max(box.minX, Math.min(pos.x, box.maxX));
+      const nearestZ = Math.max(box.minZ, Math.min(pos.z, box.maxZ));
+      const dx = pos.x - nearestX;
+      const dz = pos.z - nearestZ;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < radius * radius) {
+        const d = Math.sqrt(dSq) || 0.0001;
+        const push = radius - d;
+        pos.x += (dx / d) * push;
+        pos.z += (dz / d) * push;
+        collided = true;
+      }
+    }
+
+    return collided;
   }
 
   private spawnEnemyOrb(enemy: AlienEnemy, playerPos: THREE.Vector3, zenMode: boolean) {
