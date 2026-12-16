@@ -181,8 +181,12 @@ export class ArenaEngine {
 
   triggerDecodeFromHud() {
     if (this.paused || this.missionEnded) return;
-    const target = this.lastTargetedSquad ?? this.findNearestLockedSquad();
-    if (target && target.shieldLocked) {
+    const targeted =
+      this.lastTargetedSquad && !this.lastTargetedSquad.encapsulated
+        ? this.lastTargetedSquad
+        : null;
+    const target = targeted ?? this.findNearestLockedSquad();
+    if (target && target.shieldLocked && !target.encapsulated) {
       this.setPaused(true);
       soundEngine.playVisorOpen();
       this.callbacks.onRequestDecode(target);
@@ -196,6 +200,7 @@ export class ArenaEngine {
       if (!enemy.alive) continue;
       const sq = this.enemies.squads.get(enemy.squadId);
       if (!sq || !sq.shieldLocked) continue;
+      if (sq.isBossSquad && this.enemies.isBossEncapsulated()) continue;
       const d = enemy.group.position.distanceTo(this.player.position);
       if (d < bestDist && d < 46) {
         bestDist = d;
@@ -475,6 +480,10 @@ export class ArenaEngine {
           this.arenaRadius,
           this.options.zenMode,
           (dmg) => this.handlePlayerHit(dmg),
+          (bossName) => {
+            this.respawnBanner = `${bossName} RELEASED! Press [E] to Crack Boss Shield!`;
+            this.respawnBannerTimer = 3.2;
+          },
         );
       }
       this.effects.update(dt);

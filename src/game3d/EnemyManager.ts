@@ -82,6 +82,8 @@ export class EnemyManager {
   public enemies: AlienEnemy[] = [];
   public projectiles: EnemyProjectile[] = [];
   private bossEnemy: AlienEnemy | null = null;
+  private bossStasisCapsule: THREE.Group | null = null;
+  private bossWasEncapsulated = true;
   private totalEnemyCount = 0;
   private minionWaveCounter = 0;
   private orbGeo = new THREE.SphereGeometry(0.26, 10, 10);
@@ -247,6 +249,45 @@ export class EnemyManager {
     );
     shieldMesh.add(shieldWire);
     bossGroup.add(shieldMesh);
+
+    // Translucent Stasis Capsule enclosing the Boss while underlings remain alive
+    const capsuleGroup = new THREE.Group();
+    const capsuleWall = new THREE.Mesh(
+      new THREE.CylinderGeometry(4.1, 4.1, 6.8, 12, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.24,
+        side: THREE.DoubleSide,
+      }),
+    );
+    capsuleWall.position.y = 3.4;
+    const capsuleWire = new THREE.Mesh(
+      new THREE.CylinderGeometry(4.15, 4.15, 6.85, 12, 2, true),
+      new THREE.MeshBasicMaterial({
+        color: 0x7dd3fc,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.45,
+      }),
+    );
+    capsuleWire.position.y = 3.4;
+    const capTop = new THREE.Mesh(
+      new THREE.TorusGeometry(4.12, 0.14, 8, 24),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
+    );
+    capTop.rotation.x = Math.PI / 2;
+    capTop.position.y = 6.8;
+    const capBot = new THREE.Mesh(
+      new THREE.TorusGeometry(4.12, 0.14, 8, 24),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
+    );
+    capBot.rotation.x = Math.PI / 2;
+    capBot.position.y = 0.2;
+    capsuleGroup.add(capsuleWall, capsuleWire, capTop, capBot);
+    bossGroup.add(capsuleGroup);
+    this.bossStasisCapsule = capsuleGroup;
+    this.bossWasEncapsulated = true;
 
     const boss: AlienEnemy = {
       id: 'planet-boss',
@@ -425,9 +466,18 @@ export class EnemyManager {
     };
   }
 
+  getAliveUnderlingCount(): number {
+    return this.enemies.filter((e) => e.alive && !e.isBoss).length;
+  }
+
+  isBossEncapsulated(): boolean {
+    return Boolean(this.bossEnemy?.alive && this.getAliveUnderlingCount() > 0);
+  }
+
   unlockSquadShield(squadId: string): number {
     const squad = this.squads.get(squadId);
     if (!squad || !squad.shieldLocked) return 0;
+    if (squad.isBossSquad && this.isBossEncapsulated()) return 0;
 
     squad.shieldLocked = false;
     for (const line of squad.tetherLines) {
@@ -486,6 +536,7 @@ export class EnemyManager {
     if (!squad) return null;
 
     const aliveCount = this.enemies.filter((e) => e.squadId === squad.squadId && e.alive).length;
+    const encapsulated = squad.isBossSquad ? this.isBossEncapsulated() : false;
     return {
       squadId: squad.squadId,
       label: squad.label,
@@ -494,6 +545,8 @@ export class EnemyManager {
       shieldLocked: squad.shieldLocked,
       problemSeed: squad.problemSeed,
       isBoss: squad.isBossSquad,
+      encapsulated,
+      underlingsRemaining: encapsulated ? this.getAliveUnderlingCount() : 0,
     };
   }
 
@@ -508,6 +561,12 @@ export class EnemyManager {
   ): 'deflected' | 'hit' | 'destroyed' {
     const squad = this.squads.get(enemy.squadId);
     if (!squad) return 'deflected';
+
+    if (enemy.isBoss && this.isBossEncapsulated()) {
+      this.effects.spawnDeflectSparks(hitPos, 0x38bdf8);
+      soundEngine.playShieldDeflect();
+      return 'deflected';
+    }
 
     if (squad.shieldLocked) {
       this.effects.spawnDeflectSparks(hitPos, squad.colorHex);
@@ -542,15 +601,8 @@ export class EnemyManager {
       const popCenter = enemy.group.position.clone().add(new THREE.Vector3(0, enemy.isBoss ? 2.8 : 1.3, 0));
       this.effects.spawnAlienPop(popCenter, squad.colorHex);
       if (enemy.isBoss) {
-        // Mega stardust burst + banish remaining minions on Boss defeat!
+        // Mega stardust burst on Boss defeat
         this.effects.spawnShieldShatter(popCenter, 0xfef08a);
-        for (const other of this.enemies) {
-          if (other.alive) {
-            other.alive = false;
-            other.group.visible = false;
-            this.effects.spawnAlienPop(other.group.position.clone().add(new THREE.Vector3(0, 1.3, 0)), 0xfef08a);
-          }
-        }
       }
       soundEngine.playAlienPop();
       return 'destroyed';
@@ -627,7 +679,24 @@ export class EnemyManager {
     arenaRadius: number,
     zenMode: boolean,
     onPlayerHit: (damage: number) => void,
+    onBossReleased?: (bossName: string) => void,
   ) {
+    const encapsulated = this.isBossEncapsulated();
+    if (this.bossStasisCapsule) {
+      this.bossStasisCapsule.visible = encapsulated;
+      if (encapsulated) {
+        this.bossStasisCapsule.rotation.y += dt * 0.55;
+      }
+    }
+    if (this.bossEnemy?.alive && this.bossWasEncapsulated && !encapsulated) {
+      // Stasis capsule just shattered — Boss is released!
+      const pos = this.bossEnemy.group.position.clone().add(new THREE.Vector3(0, 3.0, 0));
+      this.effects.spawnShieldShatter(pos, 0x38bdf8);
+      soundEngine.playShieldShatter();
+      onBossReleased?.(PLANET_MAP[this.planetId].bossName);
+    }
+    this.bossWasEncapsulated = encapsulated;
+
     for (const enemy of this.enemies) {
       if (!enemy.alive) continue;
 
@@ -635,6 +704,19 @@ export class EnemyManager {
       const bodyRadius = enemy.isBoss
         ? 3.2
         : (enemy.isBrute ? 1.05 : 0.8) + (squad?.shieldLocked ? 0.35 : 0);
+
+      if (enemy.isBoss && encapsulated) {
+        // Stay suspended inside the stasis capsule at the central dais
+        enemy.group.position.x = enemy.homePos.x;
+        enemy.group.position.z = enemy.homePos.z;
+        enemy.group.position.y = Math.sin(elapsed * 2.0) * 0.25;
+        enemy.group.lookAt(playerPos.x, enemy.group.position.y, playerPos.z);
+        if (enemy.orbitRings) {
+          enemy.orbitRings[0].rotation.z += dt * 0.6;
+          enemy.orbitRings[1].rotation.y -= dt * 0.5;
+        }
+        continue;
+      }
 
       if (enemy.staggerTimer > 0) {
         enemy.staggerTimer -= dt;
@@ -848,12 +930,15 @@ export class EnemyManager {
     if (!this.bossEnemy || !this.bossEnemy.alive) return null;
     const squad = this.squads.get('boss-squad');
     const planet = PLANET_MAP[this.planetId];
+    const encapsulated = this.isBossEncapsulated();
     return {
       name: planet.bossName,
       hp: Math.max(0, Math.round(this.bossEnemy.hp)),
       maxHp: this.bossEnemy.maxHp,
       phase: this.bossEnemy.bossPhase ?? 1,
       shieldLocked: Boolean(squad?.shieldLocked),
+      encapsulated,
+      underlingsRemaining: this.getAliveUnderlingCount(),
     };
   }
 

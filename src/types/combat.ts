@@ -32,6 +32,8 @@ export interface TargetedSquadInfo {
   shieldLocked: boolean;
   problemSeed: number;
   isBoss?: boolean;
+  encapsulated?: boolean;
+  underlingsRemaining?: number;
 }
 
 export interface BossHudInfo {
@@ -40,6 +42,8 @@ export interface BossHudInfo {
   maxHp: number;
   phase: 1 | 2 | 3;
   shieldLocked: boolean;
+  encapsulated: boolean;
+  underlingsRemaining: number;
 }
 
 export interface HudSnapshot {

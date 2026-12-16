@@ -105,8 +105,21 @@ export const CombatHud: React.FC<CombatHudProps> = ({
                   <Skull className="w-4 h-4 text-amber-300" />
                   {hud.boss.name}
                 </span>
-                <span className={hud.boss.shieldLocked ? 'text-amber-300' : 'text-emerald-300'}>
-                  Phase {hud.boss.phase}/3 • {hud.boss.shieldLocked ? 'SHIELD LOCKED' : 'CORE EXPOSED!'}
+                <span
+                  className={
+                    hud.boss.encapsulated
+                      ? 'text-cyan-300'
+                      : hud.boss.shieldLocked
+                        ? 'text-amber-300'
+                        : 'text-emerald-300'
+                  }
+                >
+                  Phase {hud.boss.phase}/3 •{' '}
+                  {hud.boss.encapsulated
+                    ? `STASIS SEALED (Clear ${hud.boss.underlingsRemaining} Underlings)`
+                    : hud.boss.shieldLocked
+                      ? 'SHIELD LOCKED'
+                      : 'CORE EXPOSED!'}
                 </span>
               </div>
               <div className="w-full h-3 rounded-full bg-slate-900 border border-rose-400/50 overflow-hidden">
@@ -159,7 +172,12 @@ export const CombatHud: React.FC<CombatHudProps> = ({
 
         {hud.targetedSquad && (
           <div className="mt-4 flex flex-col items-center gap-1">
-            {hud.targetedSquad.shieldLocked ? (
+            {hud.targetedSquad.encapsulated ? (
+              <div className="rounded-xl bg-slate-950/90 border-2 border-cyan-400 px-3.5 py-1.5 text-xs sm:text-sm font-extrabold text-cyan-200 shadow-lg">
+                {hud.targetedSquad.label} — STASIS SEALED! Clear{' '}
+                {hud.targetedSquad.underlingsRemaining} Underlings to Release
+              </div>
+            ) : hud.targetedSquad.shieldLocked ? (
               <button
                 onClick={onRequestDecode}
                 className="pointer-events-auto rounded-xl bg-slate-950/90 border-2 border-amber-400 px-3.5 py-1.5 text-xs sm:text-sm font-extrabold text-amber-200 shadow-lg flex items-center gap-2"
