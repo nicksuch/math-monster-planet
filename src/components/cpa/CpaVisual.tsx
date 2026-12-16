@@ -3,6 +3,8 @@ import type { CpaTier, MathProblem } from '../../types/curriculum';
 import { TenFrame } from './TenFrame';
 import { NumberBond } from './NumberBond';
 import { PlaceValueDiscs } from './PlaceValueDiscs';
+import { ArrayAreaModel } from './ArrayAreaModel';
+import { BarModel } from './BarModel';
 
 interface CpaVisualProps {
   problem: MathProblem;
@@ -39,6 +41,19 @@ export const CpaVisual: React.FC<CpaVisualProps> = ({ problem, tier }) => {
       )}
       {model === 'place_value' && (
         <PlaceValueDiscs a={operands[0]} b={operands[1]} splitHint={splitHint} tier={tier} />
+      )}
+      {model === 'array_area' && (
+        <ArrayAreaModel a={operands[0]} b={operands[1]} splitHint={splitHint} tier={tier} />
+      )}
+      {(model === 'bar_model' || model === 'equal_groups') && (
+        <BarModel
+          a={operands[0]}
+          b={operands[1]}
+          mode={model === 'equal_groups' ? 'division' : 'subtraction'}
+          splitHint={splitHint}
+          decimals={decimals}
+          tier={tier}
+        />
       )}
 
       {tier === 'concrete' && (

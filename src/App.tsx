@@ -1,9 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArenaEngine } from './game3d/ArenaEngine';
 import type { HudSnapshot, TargetedSquadInfo } from './types/combat';
+import { CAMPAIGN_BEATS, PLANET_MAP } from './curriculum/planets';
 import { useGameStore } from './store/gameStore';
 import { TitleScreen } from './components/screens/TitleScreen';
+import { GalaxyMapScreen } from './components/screens/GalaxyMapScreen';
 import { MissionCompleteScreen } from './components/screens/MissionCompleteScreen';
+import { StarMapNavigation } from './components/transitions/StarMapNavigation';
+import { TransmissionDecoder } from './components/transitions/TransmissionDecoder';
+import { CargoBayPacker } from './components/transitions/CargoBayPacker';
 import { CombatHud } from './components/hud/CombatHud';
 import { TouchControls } from './components/hud/TouchControls';
 import { TacticalVisorModal } from './components/visor/TacticalVisorModal';
@@ -26,19 +31,25 @@ const INITIAL_HUD: HudSnapshot = {
   pointerLocked: false,
 };
 
-const MissionArenaView: React.FC<{ onExitToTitle: () => void }> = ({ onExitToTitle }) => {
+const MissionArenaView: React.FC<{ onExitToMap: () => void }> = ({ onExitToMap }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<ArenaEngine | null>(null);
 
   const {
     grade,
+    activePlanet,
+    activeBeatIndex,
     zenMode,
     readAloud,
     calmMotion,
     showTouchControls,
     setScreen,
-    recordDecodeAttempt,
+    completeCurrentBeat,
+    recordMathOutcome,
   } = useGameStore();
+
+  const planet = PLANET_MAP[activePlanet];
+  const beat = CAMPAIGN_BEATS[activeBeatIndex];
 
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
   const [activeSquad, setActiveSquad] = useState<TargetedSquadInfo | null>(null);
@@ -53,7 +64,10 @@ const MissionArenaView: React.FC<{ onExitToTitle: () => void }> = ({ onExitToTit
       {
         onHudUpdate: (snapshot) => setHud(snapshot),
         onRequestDecode: (squad) => setActiveSquad(squad),
-        onMissionComplete: () => setScreen('victory'),
+        onMissionComplete: () => {
+          completeCurrentBeat(35);
+          setScreen('victory');
+        },
         onPauseRequest: () => {
           engine.setPaused(true);
           setPausedMenu(true);
@@ -97,6 +111,8 @@ const MissionArenaView: React.FC<{ onExitToTitle: () => void }> = ({ onExitToTit
 
       <CombatHud
         hud={hud}
+        planetName={planet.name}
+        missionTitle={beat?.title ?? 'Mission 1'}
         showTouchControls={showTouchControls}
         onRequestDecode={() => engineRef.current?.triggerDecodeFromHud()}
         onPause={() => {
@@ -120,10 +136,19 @@ const MissionArenaView: React.FC<{ onExitToTitle: () => void }> = ({ onExitToTit
       {activeSquad && (
         <TacticalVisorModal
           squad={activeSquad}
+          operation={planet.operation}
           grade={grade}
           readAloud={readAloud}
-          onSolved={(usedScanner, tier) => {
-            recordDecodeAttempt(true, usedScanner, tier, activeSquad.aliveCount);
+          onSolved={(skillId, usedScanner, tier) => {
+            recordMathOutcome({
+              operation: planet.operation,
+              grade,
+              skillId,
+              correct: true,
+              usedScanner,
+              tier,
+              squadSize: activeSquad.aliveCount,
+            });
             const squadId = activeSquad.squadId;
             setActiveSquad(null);
             engineRef.current?.unlockSquadShield(squadId);
@@ -131,6 +156,17 @@ const MissionArenaView: React.FC<{ onExitToTitle: () => void }> = ({ onExitToTit
             if (!showTouchControls) {
               engineRef.current?.requestPointerLock();
             }
+          }}
+          onMiss={(skillId, tier, misconceptionTag) => {
+            recordMathOutcome({
+              operation: planet.operation,
+              grade,
+              skillId,
+              correct: false,
+              usedScanner: tier !== 'abstract',
+              tier,
+              misconceptionTag,
+            });
           }}
           onClose={() => {
             setActiveSquad(null);
@@ -144,7 +180,7 @@ const MissionArenaView: React.FC<{ onExitToTitle: () => void }> = ({ onExitToTit
           <div className="w-full max-w-sm rounded-2xl bg-slate-900 border border-cyan-400/40 p-6 flex flex-col gap-3 text-center">
             <h2 className="text-2xl font-black text-white">Mission Paused</h2>
             <p className="text-xs text-slate-400">
-              Planet Addara — Landing Zone (Grade {grade} Addition)
+              {planet.name} — {beat?.title} (Grade {grade} {planet.operationLabel})
             </p>
             <button
               onClick={handleResume}
@@ -153,10 +189,10 @@ const MissionArenaView: React.FC<{ onExitToTitle: () => void }> = ({ onExitToTit
               Resume Mission
             </button>
             <button
-              onClick={onExitToTitle}
+              onClick={onExitToMap}
               className="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold transition"
             >
-              Return to Command Deck
+              Return to Galaxy Map
             </button>
           </div>
         </div>
@@ -166,10 +202,22 @@ const MissionArenaView: React.FC<{ onExitToTitle: () => void }> = ({ onExitToTit
 };
 
 export const App: React.FC = () => {
-  const { screen, setScreen, resetMissionStats, dyslexiaFont } = useGameStore();
+  const {
+    screen,
+    setScreen,
+    hydrate,
+    selectPlanetAndBeat,
+    advanceToNextBeat,
+    resetMissionStats,
+    dyslexiaFont,
+  } = useGameStore();
   const [missionRunId, setMissionRunId] = useState(1);
 
-  const startMission = () => {
+  useEffect(() => {
+    void hydrate();
+  }, [hydrate]);
+
+  const replayCurrentMission = () => {
     resetMissionStats();
     setMissionRunId((n) => n + 1);
     setScreen('mission');
@@ -177,12 +225,31 @@ export const App: React.FC = () => {
 
   return (
     <div className={`w-full h-full ${dyslexiaFont ? 'dyslexia-font' : ''}`}>
-      {screen === 'title' && <TitleScreen onDeploy={startMission} />}
+      {screen === 'title' && (
+        <TitleScreen
+          onOpenGalaxyMap={() => setScreen('galaxy_map')}
+          onQuickDeploy={() => {
+            setMissionRunId((n) => n + 1);
+            selectPlanetAndBeat('addara', 1);
+          }}
+        />
+      )}
+      {screen === 'galaxy_map' && <GalaxyMapScreen />}
+      {screen === 'star_map' && <StarMapNavigation />}
+      {screen === 'transmission_decoder' && <TransmissionDecoder />}
+      {screen === 'cargo_packer' && <CargoBayPacker />}
       {screen === 'mission' && (
-        <MissionArenaView key={missionRunId} onExitToTitle={() => setScreen('title')} />
+        <MissionArenaView key={missionRunId} onExitToMap={() => setScreen('galaxy_map')} />
       )}
       {screen === 'victory' && (
-        <MissionCompleteScreen onReplay={startMission} onTitle={() => setScreen('title')} />
+        <MissionCompleteScreen
+          onReplay={replayCurrentMission}
+          onContinue={() => {
+            setMissionRunId((n) => n + 1);
+            advanceToNextBeat();
+          }}
+          onGalaxyMap={() => setScreen('galaxy_map')}
+        />
       )}
     </div>
   );

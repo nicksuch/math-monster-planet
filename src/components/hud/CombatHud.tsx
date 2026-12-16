@@ -4,6 +4,8 @@ import type { HudSnapshot } from '../../types/combat';
 
 interface CombatHudProps {
   hud: HudSnapshot;
+  planetName: string;
+  missionTitle: string;
   showTouchControls: boolean;
   onRequestDecode: () => void;
   onPause: () => void;
@@ -12,6 +14,8 @@ interface CombatHudProps {
 
 export const CombatHud: React.FC<CombatHudProps> = ({
   hud,
+  planetName,
+  missionTitle,
   showTouchControls,
   onRequestDecode,
   onPause,
@@ -41,7 +45,7 @@ export const CombatHud: React.FC<CombatHudProps> = ({
         {/* Left: Planet & Objective */}
         <div className="rounded-xl bg-slate-950/70 border border-emerald-400/35 px-3.5 py-2 backdrop-blur-xs">
           <div className="text-[11px] font-bold uppercase tracking-widest text-emerald-300">
-            Planet Addara • Mission 1
+            {planetName} • {missionTitle}
           </div>
           <div className="text-sm font-extrabold text-white">
             Aliens Left: <span className="text-cyan-300">{hud.enemiesRemaining}</span> /{' '}

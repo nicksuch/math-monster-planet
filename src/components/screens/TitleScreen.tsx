@@ -1,10 +1,11 @@
 import React from 'react';
-import { Crosshair, Rocket, ShieldOff, Sparkles, Volume2 } from 'lucide-react';
+import { Compass, Crosshair, Rocket, ShieldOff, Sparkles, Volume2 } from 'lucide-react';
 import type { GradeLevel } from '../../types/curriculum';
 import { useGameStore } from '../../store/gameStore';
 
 interface TitleScreenProps {
-  onDeploy: () => void;
+  onOpenGalaxyMap: () => void;
+  onQuickDeploy: () => void;
 }
 
 const GRADE_DESCRIPTIONS: Record<GradeLevel, string> = {
@@ -15,7 +16,7 @@ const GRADE_DESCRIPTIONS: Record<GradeLevel, string> = {
   5: 'Multi-Digit Decimal Compensation (14.8 + 8.7)',
 };
 
-export const TitleScreen: React.FC<TitleScreenProps> = ({ onDeploy }) => {
+export const TitleScreen: React.FC<TitleScreenProps> = ({ onOpenGalaxyMap, onQuickDeploy }) => {
   const {
     grade,
     setGrade,
@@ -160,14 +161,23 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onDeploy }) => {
           </button>
         </div>
 
-        {/* Deploy CTA */}
-        <button
-          onClick={onDeploy}
-          className="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-400 via-cyan-400 to-sky-400 hover:brightness-110 text-slate-950 font-black text-lg sm:text-xl shadow-xl flex items-center justify-center gap-2.5 transition active:scale-[0.99]"
-        >
-          <Rocket className="w-6 h-6" />
-          Deploy to Planet Addara — Mission 1
-        </button>
+        {/* Deploy CTAs */}
+        <div className="flex flex-col sm:flex-row gap-3">
+          <button
+            onClick={onOpenGalaxyMap}
+            className="flex-1 py-4 rounded-2xl bg-gradient-to-r from-emerald-400 via-cyan-400 to-sky-400 hover:brightness-110 text-slate-950 font-black text-lg shadow-xl flex items-center justify-center gap-2.5 transition active:scale-[0.99]"
+          >
+            <Compass className="w-6 h-6" />
+            Open Galaxy Star Map (4 Planets)
+          </button>
+          <button
+            onClick={onQuickDeploy}
+            className="sm:w-56 py-4 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-cyan-400/40 text-cyan-200 font-extrabold text-sm flex items-center justify-center gap-2 transition"
+          >
+            <Rocket className="w-5 h-5" />
+            Quick 3D Drop
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -1,30 +1,34 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScanEye, ShieldOff, Sparkles, Volume2, X } from 'lucide-react';
-import type { CpaTier, GradeLevel } from '../../types/curriculum';
+import type { CpaTier, GradeLevel, Operation } from '../../types/curriculum';
 import type { TargetedSquadInfo } from '../../types/combat';
-import { formatMathNumber, generateAdditionProblem } from '../../engine/problemGenerator';
+import { formatMathNumber, generateProblem } from '../../engine/problemGenerator';
 import { CpaVisual } from '../cpa/CpaVisual';
 import { soundEngine } from '../../engine/audio';
 import { speakText } from '../../engine/speech';
 
 interface TacticalVisorModalProps {
   squad: TargetedSquadInfo;
+  operation: Operation;
   grade: GradeLevel;
   readAloud: boolean;
-  onSolved: (usedScanner: boolean, tier: CpaTier) => void;
+  onSolved: (skillId: string, usedScanner: boolean, tier: CpaTier) => void;
+  onMiss: (skillId: string, tier: CpaTier, misconceptionTag?: string) => void;
   onClose: () => void;
 }
 
 export const TacticalVisorModal: React.FC<TacticalVisorModalProps> = ({
   squad,
+  operation,
   grade,
   readAloud,
   onSolved,
+  onMiss,
   onClose,
 }) => {
   const problem = useMemo(
-    () => generateAdditionProblem(grade, squad.problemSeed),
-    [grade, squad.problemSeed],
+    () => generateProblem(operation, grade, squad.problemSeed),
+    [operation, grade, squad.problemSeed],
   );
   const decimals = problem.visualSpec.decimals ?? 0;
 
@@ -63,7 +67,7 @@ export const TacticalVisorModal: React.FC<TacticalVisorModalProps> = ({
     const correctKey = formatMathNumber(problem.correctAnswer, decimals);
 
     if (choiceKey === correctKey) {
-      onSolved(usedScanner, tier);
+      onSolved(problem.skillId, usedScanner, tier);
       return;
     }
 
@@ -71,6 +75,7 @@ export const TacticalVisorModal: React.FC<TacticalVisorModalProps> = ({
     setWrongChoice(choiceKey);
     const nextMisses = misses + 1;
     setMisses(nextMisses);
+    onMiss(problem.skillId, tier, problem.distractorTags[choiceKey]);
 
     if (nextMisses >= 2 && tier !== 'concrete') {
       stepDownTier(false);
@@ -87,7 +92,6 @@ export const TacticalVisorModal: React.FC<TacticalVisorModalProps> = ({
         className="w-full max-w-xl rounded-2xl border-2 bg-slate-900/95 shadow-2xl overflow-hidden"
         style={{ borderColor: squad.colorHex }}
       >
-        {/* Top Tactical Visor Header */}
         <div
           className="flex items-center justify-between px-5 py-3 border-b border-slate-800"
           style={{ backgroundColor: `${squad.colorHex}22` }}
@@ -116,9 +120,7 @@ export const TacticalVisorModal: React.FC<TacticalVisorModalProps> = ({
           </button>
         </div>
 
-        {/* Body */}
         <div className="p-5 flex flex-col items-center gap-4">
-          {/* Nova AI Companion Callout */}
           <div className="w-full flex items-start gap-3 rounded-xl bg-slate-800/80 border border-cyan-500/25 px-3.5 py-2.5">
             <div className="w-8 h-8 shrink-0 rounded-full bg-cyan-500/20 border border-cyan-400 flex items-center justify-center">
               <Sparkles className="w-4 h-4 text-cyan-300" />
@@ -136,7 +138,6 @@ export const TacticalVisorModal: React.FC<TacticalVisorModalProps> = ({
             </button>
           </div>
 
-          {/* Math Equation Prompt */}
           <div className="text-center">
             <div className="text-xs font-semibold uppercase tracking-wider text-emerald-300 mb-1">
               Grade {grade} • {problem.strategyName}
@@ -146,10 +147,8 @@ export const TacticalVisorModal: React.FC<TacticalVisorModalProps> = ({
             </div>
           </div>
 
-          {/* CPA Visual Scaffolding (Pictorial / Concrete) */}
           <CpaVisual problem={problem} tier={tier} />
 
-          {/* 4 Tactile Answer Buttons */}
           <div className="grid grid-cols-2 gap-3 w-full">
             {problem.choices.map((choice) => {
               const label = formatMathNumber(choice, decimals);
@@ -170,7 +169,6 @@ export const TacticalVisorModal: React.FC<TacticalVisorModalProps> = ({
             })}
           </div>
 
-          {/* Holo-Scanner CPA Step-Down Button */}
           <div className="w-full flex items-center justify-between pt-1">
             <button
               onClick={() => stepDownTier(true)}

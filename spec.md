@@ -68,7 +68,9 @@ flowchart LR
 ```
 
 ### 3.2 3D FPS Combat Mechanics (*Halo: CE* Inspired)
-- **Movement & Feel:** Smooth first-person movement with crisp strafing, Halo-style low-gravity floaty jump, subtle weapon bob (disabled in Calm Motion), and cover-rich 3D arenas (boulders, alien crates, energy barricades, ramps, elevated walkways).
+- **Movement & Feel:** Smooth first-person movement with crisp strafing, Halo-style jump, subtle weapon bob (disabled in Calm Motion), and multi-level 3D arenas featuring climbable Forerunner stairs, glowing walkable ramps, elevated lookout decks, and jumpable cover walls/boulders.
+- **Solid World & Combat Physics:** Height-aware collision lets players step up stairs, climb ramps, and stand on platforms; solid player–enemy collision prevents clipping (with a shield bounce-back spark when bumping a shielded alien); enemies and both player/enemy projectiles collide solidly with walls, cover boxes, and sloped ramp slabs.
+- **Safe Pause & Inactive-Control Protection:** Pressing `Esc` (or exiting Pointer Lock on desktop) immediately pauses combat and opens the Pause Menu; enemies do not fire while desktop mouse controls are inactive.
 - **Synchronized Squad Shields (3–5 Aliens per Squad):**
   - Aliens spawn in color-coded squads of 3–5 connected by faint energy tethers and surrounded by translucent hexagonal energy shields.
   - Firing at a shielded alien deflects bolts with sparks and a clear HUD prompt: `SHIELD LOCKED — [E / Right-Click] DECODE SQUAD (4)`.
@@ -301,14 +303,15 @@ export interface PilotProfile {
 
 ## 8. Phased Build Roadmap & Acceptance Criteria
 
-### Milestone 1 — Playable 3D Vertical Slice (Planet Addara: Mission 1)
+### Milestone 1 — Playable 3D Vertical Slice (Planet Addara: Mission 1) ✅
 - Scaffold Vite + React 19 + TypeScript + Tailwind v4 + Three.js + Vitest in `math-monster-planet`.
 - Build core Three.js 3D FPS engine (`ArenaEngine`, `PlayerController`, `WeaponSystem`, `EnemyManager`, `EffectsManager`) with both Desktop WASD+Mouse and iPad touch controls.
+- Multi-level Emerald Ring-Canyon arena with climbable stairs, walkable ramps (`RampCollider`), elevated lookout decks, solid player–enemy & enemy–world/ramp collisions, cover-blocking projectiles, and `Esc`/Pointer-Lock auto-pause.
 - Implement **Squad Shield Linking (3–5 aliens)** + **On-Demand Tactical Visor (Shield Decoder)** pausing combat + CPA Holo-Scanner SVG models (`NumberBond`, `TenFrame`, `PlaceValueDiscs`).
 - Playable **Planet Addara — Mission 1 (Landing Zone)** with recharging shield, Pulse Rifle, Sumling squad AI, EMP shield shatter effect, Web Audio SFX, and Mission Complete screen.
 - **Acceptance:** Smooth 60fps 3D playtest in browser; decoding 1 problem shatters 3–5 alien shields; Vitest suite passes for Addition Grades 1–5.
 
-### Milestone 2 — Full 4-Operation Curriculum & 3 Transition Stages
+### Milestone 2 — Full 4-Operation Curriculum & 3 Transition Stages ✅
 - Implement procedural Singapore Math generators for all **4 operations × Grades 1–5** + `ArrayAreaModel` and `BarModel` SVG components.
 - Build the 3 Transition Stages: **Star Map Navigation**, **Transmission Decoder**, and **Cargo Bay Packer**.
 - Wire the full 6-beat campaign loop per planet + Dexie `IndexedDB` persistence & Zustand store.
