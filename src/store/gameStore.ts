@@ -151,7 +151,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   equippedWeapon: 'pulse_rifle',
   armory: { ...initialArmory },
   zenMode: false,
-  readAloud: true,
+  readAloud: false,
   calmMotion: false,
   dyslexiaFont: false,
   showTouchControls: isTouchDevice(),
