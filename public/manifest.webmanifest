@@ -1,0 +1,18 @@
+{
+  "name": "Math Monster Planet",
+  "short_name": "Math Planet",
+  "description": "A 3D Halo-inspired Singapore Math sci-fi FPS game for Grades 1-5.",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

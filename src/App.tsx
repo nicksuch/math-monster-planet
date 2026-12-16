@@ -7,6 +7,7 @@ import { useGameStore } from './store/gameStore';
 import { TitleScreen } from './components/screens/TitleScreen';
 import { GalaxyMapScreen } from './components/screens/GalaxyMapScreen';
 import { SpartanArmoryScreen } from './components/armory/SpartanArmoryScreen';
+import { ParentDashboardScreen } from './components/parent/ParentDashboardScreen';
 import { MissionCompleteScreen } from './components/screens/MissionCompleteScreen';
 import { StarMapNavigation } from './components/transitions/StarMapNavigation';
 import { TransmissionDecoder } from './components/transitions/TransmissionDecoder';
@@ -47,6 +48,7 @@ const MissionArenaView: React.FC<{ onExitToMap: () => void }> = ({ onExitToMap }
     unlockedWeapons,
     armory,
     overShieldReady,
+    pinnedOperation,
     zenMode,
     readAloud,
     calmMotion,
@@ -58,6 +60,7 @@ const MissionArenaView: React.FC<{ onExitToMap: () => void }> = ({ onExitToMap }
   } = useGameStore();
 
   const planet = PLANET_MAP[activePlanet];
+  const effectiveOperation = pinnedOperation ?? planet.operation;
   const beat = CAMPAIGN_BEATS[activeBeatIndex];
   const missionType = beat?.kind === 'mission' ? beat.type : 'landing_zone';
   const blasterSkin = getCosmeticById(armory.blasterSkinId);
@@ -158,12 +161,12 @@ const MissionArenaView: React.FC<{ onExitToMap: () => void }> = ({ onExitToMap }
       {activeSquad && (
         <TacticalVisorModal
           squad={activeSquad}
-          operation={planet.operation}
+          operation={effectiveOperation}
           grade={grade}
           readAloud={readAloud}
           onSolved={(skillId, usedScanner, tier) => {
             recordMathOutcome({
-              operation: planet.operation,
+              operation: effectiveOperation,
               grade,
               skillId,
               correct: true,
@@ -181,7 +184,7 @@ const MissionArenaView: React.FC<{ onExitToMap: () => void }> = ({ onExitToMap }
           }}
           onMiss={(skillId, tier, misconceptionTag) => {
             recordMathOutcome({
-              operation: planet.operation,
+              operation: effectiveOperation,
               grade,
               skillId,
               correct: false,
@@ -231,7 +234,9 @@ export const App: React.FC = () => {
     selectPlanetAndBeat,
     advanceToNextBeat,
     resetMissionStats,
+    isSessionExpired,
     dyslexiaFont,
+    highContrast,
   } = useGameStore();
   const [missionRunId, setMissionRunId] = useState(1);
 
@@ -245,34 +250,65 @@ export const App: React.FC = () => {
     setScreen('mission');
   };
 
+  const sessionLocked =
+    screen !== 'mission' && screen !== 'parent_dashboard' && isSessionExpired();
+
   return (
-    <div className={`w-full h-full ${dyslexiaFont ? 'dyslexia-font' : ''}`}>
-      {screen === 'title' && (
-        <TitleScreen
-          onOpenGalaxyMap={() => setScreen('galaxy_map')}
-          onQuickDeploy={() => {
-            setMissionRunId((n) => n + 1);
-            selectPlanetAndBeat('addara', 1);
-          }}
-        />
-      )}
-      {screen === 'galaxy_map' && <GalaxyMapScreen />}
-      {screen === 'armory' && <SpartanArmoryScreen />}
-      {screen === 'star_map' && <StarMapNavigation />}
-      {screen === 'transmission_decoder' && <TransmissionDecoder />}
-      {screen === 'cargo_packer' && <CargoBayPacker />}
-      {screen === 'mission' && (
-        <MissionArenaView key={missionRunId} onExitToMap={() => setScreen('galaxy_map')} />
-      )}
-      {screen === 'victory' && (
-        <MissionCompleteScreen
-          onReplay={replayCurrentMission}
-          onContinue={() => {
-            setMissionRunId((n) => n + 1);
-            advanceToNextBeat();
-          }}
-          onGalaxyMap={() => setScreen('galaxy_map')}
-        />
+    <div
+      className={`w-full h-full ${dyslexiaFont ? 'dyslexia-font' : ''} ${
+        highContrast ? 'high-contrast' : ''
+      }`}
+    >
+      {sessionLocked ? (
+        <div className="h-full w-full bg-slate-950 flex items-center justify-center p-4">
+          <div className="max-w-md rounded-3xl bg-slate-900 border-2 border-cyan-400/50 p-8 text-center flex flex-col items-center gap-4 shadow-2xl">
+            <div className="text-xs font-bold uppercase tracking-widest text-cyan-300">
+              Session Timer Complete
+            </div>
+            <h2 className="text-3xl font-black text-white">Armor Recharging!</h2>
+            <p className="text-sm text-slate-300">
+              Great work today, Star Ranger! Your armor shields are recharging for your next
+              mission.
+            </p>
+            <button
+              onClick={() => setScreen('parent_dashboard')}
+              className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-200"
+            >
+              Parent Dashboard (Adjust Timer)
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {screen === 'title' && (
+            <TitleScreen
+              onOpenGalaxyMap={() => setScreen('galaxy_map')}
+              onQuickDeploy={() => {
+                setMissionRunId((n) => n + 1);
+                selectPlanetAndBeat('addara', 1);
+              }}
+            />
+          )}
+          {screen === 'galaxy_map' && <GalaxyMapScreen />}
+          {screen === 'armory' && <SpartanArmoryScreen />}
+          {screen === 'parent_dashboard' && <ParentDashboardScreen />}
+          {screen === 'star_map' && <StarMapNavigation />}
+          {screen === 'transmission_decoder' && <TransmissionDecoder />}
+          {screen === 'cargo_packer' && <CargoBayPacker />}
+          {screen === 'mission' && (
+            <MissionArenaView key={missionRunId} onExitToMap={() => setScreen('galaxy_map')} />
+          )}
+          {screen === 'victory' && (
+            <MissionCompleteScreen
+              onReplay={replayCurrentMission}
+              onContinue={() => {
+                setMissionRunId((n) => n + 1);
+                advanceToNextBeat();
+              }}
+              onGalaxyMap={() => setScreen('galaxy_map')}
+            />
+          )}
+        </>
       )}
     </div>
   );

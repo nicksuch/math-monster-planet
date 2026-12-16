@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import type { GradeLevel, PlanetId } from '../types/curriculum';
+import type { GradeLevel, Operation, PlanetId } from '../types/curriculum';
 import type { WeaponId } from '../types/combat';
 import type { SkillMasteryRecord } from '../engine/masteryEngine';
 
@@ -24,6 +24,9 @@ export interface PilotSaveRow {
   readAloud: boolean;
   calmMotion: boolean;
   dyslexiaFont: boolean;
+  highContrast?: boolean;
+  pinnedOperation?: Operation | null;
+  sessionCapMinutes?: number | null;
   updatedAt: number;
 }
 

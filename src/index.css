@@ -17,3 +17,11 @@ body,
   word-spacing: 0.14em;
   line-height: 1.5;
 }
+
+.high-contrast button,
+.high-contrast [class*="border-"] {
+  border-color: #f8fafc !important;
+}
+.high-contrast {
+  filter: contrast(1.14);
+}

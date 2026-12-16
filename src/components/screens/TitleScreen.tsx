@@ -1,5 +1,5 @@
 import React from 'react';
-import { Compass, Crosshair, Rocket, ShieldOff, Sparkles, Volume2 } from 'lucide-react';
+import { Compass, Crosshair, Rocket, Shield, ShieldCheck, ShieldOff, Sparkles, Volume2 } from 'lucide-react';
 import type { GradeLevel } from '../../types/curriculum';
 import { useGameStore } from '../../store/gameStore';
 
@@ -29,8 +29,11 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onOpenGalaxyMap, onQui
     toggleCalmMotion,
     dyslexiaFont,
     toggleDyslexiaFont,
+    highContrast,
+    toggleHighContrast,
     showTouchControls,
     toggleTouchControls,
+    setScreen,
   } = useGameStore();
 
   return (
@@ -150,6 +153,16 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onOpenGalaxyMap, onQui
             Wide Text: {dyslexiaFont ? 'ON' : 'OFF'}
           </button>
           <button
+            onClick={toggleHighContrast}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
+              highContrast
+                ? 'bg-amber-400 text-slate-950 border-white'
+                : 'bg-slate-900 border-slate-700 text-slate-400'
+            }`}
+          >
+            High Contrast: {highContrast ? 'ON' : 'OFF'}
+          </button>
+          <button
             onClick={toggleTouchControls}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
               showTouchControls
@@ -158,6 +171,24 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onOpenGalaxyMap, onQui
             }`}
           >
             Touch Controls: {showTouchControls ? 'ON' : 'OFF'}
+          </button>
+        </div>
+
+        {/* Utility row: Armory & Parent Dashboard */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800">
+          <button
+            onClick={() => setScreen('armory')}
+            className="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/50 text-amber-200 text-xs font-bold inline-flex items-center gap-1.5"
+          >
+            <Shield className="w-4 h-4" />
+            Spartan Armory
+          </button>
+          <button
+            onClick={() => setScreen('parent_dashboard')}
+            className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold inline-flex items-center gap-1.5"
+          >
+            <ShieldCheck className="w-4 h-4 text-cyan-300" />
+            Parent &amp; Educator Dashboard
           </button>
         </div>
 

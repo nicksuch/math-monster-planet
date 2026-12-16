@@ -15,6 +15,7 @@ export type ScreenId =
   | 'title'
   | 'galaxy_map'
   | 'armory'
+  | 'parent_dashboard'
   | 'star_map'
   | 'transmission_decoder'
   | 'cargo_packer'
@@ -47,6 +48,10 @@ interface GameState {
   readAloud: boolean;
   calmMotion: boolean;
   dyslexiaFont: boolean;
+  highContrast: boolean;
+  pinnedOperation: Operation | null;
+  sessionCapMinutes: number | null;
+  sessionStartedAt: number;
   showTouchControls: boolean;
   missionStats: MissionStats;
   masteryMap: Record<string, SkillMasteryRecord>;
@@ -56,6 +61,12 @@ interface GameState {
   setGrade: (grade: GradeLevel) => void;
   setEquippedWeapon: (weaponId: WeaponId) => void;
   buyOrEquipCosmetic: (cosmeticId: string, category: CosmeticCategory) => boolean;
+  setPinnedOperation: (op: Operation | null) => void;
+  setSessionCapMinutes: (mins: number | null) => void;
+  resetSessionTimer: () => void;
+  isSessionExpired: () => boolean;
+  exportProfileJson: () => string;
+  importProfileJson: (raw: string) => Promise<boolean>;
   selectPlanetAndBeat: (planetId: PlanetId, beatIndex: number) => void;
   completeCurrentBeat: (bonusCrystals?: number, grantOverShield?: boolean) => void;
   advanceToNextBeat: () => void;
@@ -63,6 +74,7 @@ interface GameState {
   toggleReadAloud: () => void;
   toggleCalmMotion: () => void;
   toggleDyslexiaFont: () => void;
+  toggleHighContrast: () => void;
   toggleTouchControls: () => void;
   resetMissionStats: () => void;
   recordMathOutcome: (params: {
@@ -133,6 +145,9 @@ function persistPilot(state: GameState) {
       readAloud: state.readAloud,
       calmMotion: state.calmMotion,
       dyslexiaFont: state.dyslexiaFont,
+      highContrast: state.highContrast,
+      pinnedOperation: state.pinnedOperation,
+      sessionCapMinutes: state.sessionCapMinutes,
       updatedAt: Date.now(),
     })
     .catch(() => {});
@@ -154,6 +169,10 @@ export const useGameStore = create<GameState>((set, get) => ({
   readAloud: false,
   calmMotion: false,
   dyslexiaFont: false,
+  highContrast: false,
+  pinnedOperation: null,
+  sessionCapMinutes: null,
+  sessionStartedAt: Date.now(),
   showTouchControls: isTouchDevice(),
   missionStats: { ...initialStats },
   masteryMap: {},
@@ -180,6 +199,9 @@ export const useGameStore = create<GameState>((set, get) => ({
           readAloud: pilot.readAloud,
           calmMotion: pilot.calmMotion,
           dyslexiaFont: pilot.dyslexiaFont,
+          highContrast: pilot.highContrast ?? false,
+          pinnedOperation: pilot.pinnedOperation ?? null,
+          sessionCapMinutes: pilot.sessionCapMinutes ?? null,
           masteryMap,
         });
       } else {
@@ -291,6 +313,97 @@ export const useGameStore = create<GameState>((set, get) => ({
       missionStats: { ...initialStats },
       screen: screenForBeat(nextIdx),
     });
+  },
+
+  setPinnedOperation: (pinnedOperation) => {
+    set({ pinnedOperation });
+    persistPilot(get());
+  },
+
+  setSessionCapMinutes: (sessionCapMinutes) => {
+    set({ sessionCapMinutes, sessionStartedAt: Date.now() });
+    persistPilot(get());
+  },
+
+  resetSessionTimer: () => set({ sessionStartedAt: Date.now() }),
+
+  isSessionExpired: () => {
+    const { sessionCapMinutes, sessionStartedAt } = get();
+    if (!sessionCapMinutes) return false;
+    return Date.now() - sessionStartedAt >= sessionCapMinutes * 60 * 1000;
+  },
+
+  exportProfileJson: () => {
+    const s = get();
+    return JSON.stringify(
+      {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        pilot: {
+          grade: s.grade,
+          starCrystals: s.starCrystals,
+          planetProgress: s.planetProgress,
+          unlockedWeapons: s.unlockedWeapons,
+          equippedWeapon: s.equippedWeapon,
+          armory: s.armory,
+          zenMode: s.zenMode,
+          readAloud: s.readAloud,
+          calmMotion: s.calmMotion,
+          dyslexiaFont: s.dyslexiaFont,
+          highContrast: s.highContrast,
+          pinnedOperation: s.pinnedOperation,
+          sessionCapMinutes: s.sessionCapMinutes,
+        },
+        mastery: Object.values(s.masteryMap),
+      },
+      null,
+      2,
+    );
+  },
+
+  importProfileJson: async (raw) => {
+    try {
+      const parsed = JSON.parse(raw) as {
+        pilot?: Partial<GameState>;
+        mastery?: SkillMasteryRecord[];
+      };
+      if (!parsed.pilot) return false;
+      const p = parsed.pilot;
+      const masteryMap: Record<string, SkillMasteryRecord> = {};
+      if (Array.isArray(parsed.mastery)) {
+        for (const row of parsed.mastery) {
+          if (row?.key) {
+            masteryMap[row.key] = row;
+            await db.mastery.put(row).catch(() => {});
+          }
+        }
+      }
+      set((s) => ({
+        grade: (p.grade as GradeLevel) ?? s.grade,
+        starCrystals: typeof p.starCrystals === 'number' ? p.starCrystals : s.starCrystals,
+        planetProgress: p.planetProgress ? { ...initialProgress, ...p.planetProgress } : s.planetProgress,
+        unlockedWeapons: Array.isArray(p.unlockedWeapons) && p.unlockedWeapons.length ? p.unlockedWeapons : s.unlockedWeapons,
+        equippedWeapon: p.equippedWeapon ?? s.equippedWeapon,
+        armory: p.armory ? { ...initialArmory, ...p.armory } : s.armory,
+        zenMode: typeof p.zenMode === 'boolean' ? p.zenMode : s.zenMode,
+        readAloud: typeof p.readAloud === 'boolean' ? p.readAloud : s.readAloud,
+        calmMotion: typeof p.calmMotion === 'boolean' ? p.calmMotion : s.calmMotion,
+        dyslexiaFont: typeof p.dyslexiaFont === 'boolean' ? p.dyslexiaFont : s.dyslexiaFont,
+        highContrast: typeof p.highContrast === 'boolean' ? p.highContrast : s.highContrast,
+        pinnedOperation: p.pinnedOperation ?? null,
+        sessionCapMinutes: p.sessionCapMinutes ?? null,
+        masteryMap: Object.keys(masteryMap).length ? masteryMap : s.masteryMap,
+      }));
+      persistPilot(get());
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  toggleHighContrast: () => {
+    set((s) => ({ highContrast: !s.highContrast }));
+    persistPilot(get());
   },
 
   toggleZenMode: () => {

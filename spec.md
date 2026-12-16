@@ -318,11 +318,11 @@ export interface PilotProfile {
 - **Acceptance:** 2,000+ seeded Vitest problem-generator & mastery tests pass; complete flow from Star Map → Mission 1 → Decoder → Mission 2 → Cargo Packer → Mission 3.
 
 ### Milestone 3 — All 4 Planets, 12 Missions, Boss Citadels & Arsenal ✅
-- Build all 4 bespoke 3D biomes (**Addara**, **Subterra**, **Multiplix**, **Dividia**), distinct stylized alien race meshes/behaviors, and 4 multi-phase **Boss Citadel** encounters.
+- Build all 4 bespoke 3D biomes (**Addara**, **Subterra**, **Multiplix**, **Dividia**), distinct stylized alien race meshes/behaviors, and 4 multi-phase **Boss Citadel** encounters (with translucent **Stasis Capsule** sealing the Boss until underlings/reinforcements are cleared).
 - Implement all 5 unlockable sci-fi blasters + **Spartan Armory** with 3D preview and Star Crystal economy.
 - **Acceptance:** Every planet is playable start-to-finish with unique visuals, alien squads, Boss phases, and weapon unlocks.
 
-### Milestone 4 — Parent Dashboard, Accessibility, Offline PWA & Polish
+### Milestone 4 — Parent Dashboard, Accessibility, Offline PWA & GitHub Pages ✅
 - Build Adult-Gated **Parent & Educator Dashboard** (mastery heatmap, misconception log, skill pinning, session cap, JSON export/import).
 - Add Accessibility suite (Zen Mode, Read-Aloud TTS, dyslexia font, high contrast, calm motion) and Offline PWA manifest + service worker.
 - Final performance tuning, iPad Safari touch verification, and production build/deploy setup.
