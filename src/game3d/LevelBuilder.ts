@@ -24,6 +24,23 @@ export interface RampCollider {
   highY: number;
 }
 
+export function getRampSurfaceY(ramp: RampCollider, x: number, z: number): number {
+  const coord = ramp.axis === 'z' ? z : x;
+  const t = Math.max(
+    0,
+    Math.min(1, (coord - ramp.lowCoord) / (ramp.highCoord - ramp.lowCoord)),
+  );
+  return ramp.lowY + t * (ramp.highY - ramp.lowY);
+}
+
+export function pointHitsRamp(p: THREE.Vector3, ramp: RampCollider, thickness = 0.5): boolean {
+  if (p.x < ramp.minX || p.x > ramp.maxX || p.z < ramp.minZ || p.z > ramp.maxZ) {
+    return false;
+  }
+  const surfaceY = getRampSurfaceY(ramp, p.x, p.z);
+  return p.y <= surfaceY + 0.12 && p.y >= surfaceY - thickness;
+}
+
 export interface ArenaBuildResult {
   colliders: BoxCollider[];
   ramps: RampCollider[];

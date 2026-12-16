@@ -86,7 +86,13 @@ export class ArenaEngine {
     this.checkpointPoints = built.checkpointPoints;
 
     this.effects = new EffectsManager(this.scene);
-    this.enemies = new EnemyManager(this.scene, this.effects, this.colliders, this.arenaRadius);
+    this.enemies = new EnemyManager(
+      this.scene,
+      this.effects,
+      this.colliders,
+      this.ramps,
+      this.arenaRadius,
+    );
     this.weapon = new WeaponSystem(this.scene, this.camera);
     this.player = new PlayerController(built.spawnPoint);
 
@@ -413,6 +419,7 @@ export class ArenaEngine {
         this.options.calmMotion,
         this.enemies,
         this.colliders,
+        this.ramps,
         () => {
           this.deflectFlash = 0.85;
         },
@@ -425,6 +432,7 @@ export class ArenaEngine {
           this.elapsed,
           this.player.position,
           this.colliders,
+          this.ramps,
           this.arenaRadius,
           this.options.zenMode,
           (dmg) => this.handlePlayerHit(dmg),

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { TargetedSquadInfo } from '../types/combat';
-import type { BoxCollider } from './LevelBuilder';
+import type { BoxCollider, RampCollider } from './LevelBuilder';
+import { pointHitsRamp } from './LevelBuilder';
 import { EffectsManager } from './EffectsManager';
 import { soundEngine } from '../engine/audio';
 
@@ -99,13 +100,19 @@ export class EnemyManager {
   private totalEnemyCount = 0;
   private orbGeo = new THREE.SphereGeometry(0.24, 10, 10);
 
-  constructor(scene: THREE.Scene, effects: EffectsManager, colliders: BoxCollider[], arenaRadius: number) {
+  constructor(
+    scene: THREE.Scene,
+    effects: EffectsManager,
+    colliders: BoxCollider[],
+    ramps: RampCollider[],
+    arenaRadius: number,
+  ) {
     this.scene = scene;
     this.effects = effects;
-    this.spawnAddaraSquads(colliders, arenaRadius);
+    this.spawnAddaraSquads(colliders, ramps, arenaRadius);
   }
 
-  private spawnAddaraSquads(colliders: BoxCollider[], arenaRadius: number) {
+  private spawnAddaraSquads(colliders: BoxCollider[], ramps: RampCollider[], arenaRadius: number) {
     for (const cfg of ADDARA_M1_SQUADS) {
       const memberIds: string[] = [];
 
@@ -120,7 +127,7 @@ export class EnemyManager {
 
         const spawnPos = new THREE.Vector3(x, 0, z);
         const radius = (isBrute ? 1.05 : 0.8) + 0.35;
-        this.resolveEnemyWorldCollision(spawnPos, radius, colliders, arenaRadius);
+        this.resolveEnemyWorldCollision(spawnPos, radius, colliders, ramps, arenaRadius);
 
         const alien = this.createAlienMesh(id, cfg.squadId, isBrute, cfg.colorHex, spawnPos, angle);
         this.enemies.push(alien);
@@ -366,6 +373,7 @@ export class EnemyManager {
     elapsed: number,
     playerPos: THREE.Vector3,
     colliders: BoxCollider[],
+    ramps: RampCollider[],
     arenaRadius: number,
     zenMode: boolean,
     onPlayerHit: (damage: number) => void,
@@ -387,8 +395,14 @@ export class EnemyManager {
         enemy.group.position.z = enemy.homePos.z + Math.sin(enemy.strafeAngle) * enemy.strafeRadius;
       }
 
-      // Resolve solid collision against world cover boxes & arena perimeter
-      const hitWall = this.resolveEnemyWorldCollision(enemy.group.position, bodyRadius, colliders, arenaRadius);
+      // Resolve solid collision against world cover boxes, ramps & arena perimeter
+      const hitWall = this.resolveEnemyWorldCollision(
+        enemy.group.position,
+        bodyRadius,
+        colliders,
+        ramps,
+        arenaRadius,
+      );
       if (hitWall && enemy.staggerTimer <= 0) {
         enemy.strafeDir = enemy.strafeDir === 1 ? -1 : 1;
       }
@@ -459,6 +473,15 @@ export class EnemyManager {
         }
       }
 
+      if (!hitCover) {
+        for (const ramp of ramps) {
+          if (pointHitsRamp(p, ramp)) {
+            hitCover = true;
+            break;
+          }
+        }
+      }
+
       if (hitCover) {
         this.effects.spawnDeflectSparks(p.clone(), 0x94a3b8);
         this.scene.remove(proj.mesh);
@@ -488,6 +511,7 @@ export class EnemyManager {
     pos: THREE.Vector3,
     radius: number,
     colliders: BoxCollider[],
+    ramps: RampCollider[],
     arenaRadius: number,
   ): boolean {
     let collided = false;
@@ -506,6 +530,22 @@ export class EnemyManager {
       if (box.minY > 2.2) continue;
       const nearestX = Math.max(box.minX, Math.min(pos.x, box.maxX));
       const nearestZ = Math.max(box.minZ, Math.min(pos.z, box.maxZ));
+      const dx = pos.x - nearestX;
+      const dz = pos.z - nearestZ;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < radius * radius) {
+        const d = Math.sqrt(dSq) || 0.0001;
+        const push = radius - d;
+        pos.x += (dx / d) * push;
+        pos.z += (dz / d) * push;
+        collided = true;
+      }
+    }
+
+    // Keep enemies from clipping into ramps
+    for (const ramp of ramps) {
+      const nearestX = Math.max(ramp.minX, Math.min(pos.x, ramp.maxX));
+      const nearestZ = Math.max(ramp.minZ, Math.min(pos.z, ramp.maxZ));
       const dx = pos.x - nearestX;
       const dz = pos.z - nearestZ;
       const dSq = dx * dx + dz * dz;

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { PULSE_RIFLE, type WeaponDef } from '../types/combat';
 import type { AlienEnemy, EnemyManager } from './EnemyManager';
-import type { BoxCollider } from './LevelBuilder';
+import type { BoxCollider, RampCollider } from './LevelBuilder';
+import { pointHitsRamp } from './LevelBuilder';
 import { soundEngine } from '../engine/audio';
 
 interface PlayerBolt {
@@ -130,6 +131,7 @@ export class WeaponSystem {
     calmMotion: boolean,
     enemies: EnemyManager,
     colliders: BoxCollider[],
+    ramps: RampCollider[],
     onDeflect: () => void,
   ) {
     // Viewmodel recoil & walk bob
@@ -162,7 +164,7 @@ export class WeaponSystem {
         }
       }
 
-      // Check cover box hit
+      // Check cover box & ramp hit
       if (!hit) {
         const p = b.mesh.position;
         for (const box of colliders) {
@@ -176,6 +178,14 @@ export class WeaponSystem {
           ) {
             hit = true;
             break;
+          }
+        }
+        if (!hit) {
+          for (const ramp of ramps) {
+            if (pointHitsRamp(p, ramp)) {
+              hit = true;
+              break;
+            }
           }
         }
       }
