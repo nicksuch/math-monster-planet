@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, Compass, Home, Play, Sparkles } from 'lucide-react';
+import { CheckCircle2, Compass, Home, Play, Shield, Sparkles } from 'lucide-react';
 import type { GradeLevel } from '../../types/curriculum';
 import { CAMPAIGN_BEATS, PLANETS } from '../../curriculum/planets';
 import { useGameStore } from '../../store/gameStore';
@@ -34,6 +34,13 @@ export const GalaxyMapScreen: React.FC = () => {
               <Sparkles className="w-4 h-4 text-amber-300" />
               <span className="text-sm font-black text-amber-200">{starCrystals} Crystals</span>
             </div>
+            <button
+              onClick={() => setScreen('armory')}
+              className="rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/60 px-3.5 py-2 text-sm font-bold text-amber-200 flex items-center gap-1.5"
+            >
+              <Shield className="w-4 h-4" />
+              Armory
+            </button>
             <button
               onClick={() => setScreen('title')}
               className="rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 px-3.5 py-2 text-sm font-bold text-slate-200 flex items-center gap-1.5"

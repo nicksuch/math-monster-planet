@@ -317,7 +317,7 @@ export interface PilotProfile {
 - Wire the full 6-beat campaign loop per planet + Dexie `IndexedDB` persistence & Zustand store.
 - **Acceptance:** 2,000+ seeded Vitest problem-generator & mastery tests pass; complete flow from Star Map → Mission 1 → Decoder → Mission 2 → Cargo Packer → Mission 3.
 
-### Milestone 3 — All 4 Planets, 12 Missions, Boss Citadels & Arsenal
+### Milestone 3 — All 4 Planets, 12 Missions, Boss Citadels & Arsenal ✅
 - Build all 4 bespoke 3D biomes (**Addara**, **Subterra**, **Multiplix**, **Dividia**), distinct stylized alien race meshes/behaviors, and 4 multi-phase **Boss Citadel** encounters.
 - Implement all 5 unlockable sci-fi blasters + **Spartan Armory** with 3D preview and Star Crystal economy.
 - **Acceptance:** Every planet is playable start-to-finish with unique visuals, alien squads, Boss phases, and weapon unlocks.

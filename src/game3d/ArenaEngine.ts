@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import type { HudSnapshot, TargetedSquadInfo } from '../types/combat';
-import { buildAddaraLandingZone, type BoxCollider, type RampCollider } from './LevelBuilder';
+import type { MissionType, PlanetId } from '../types/curriculum';
+import { WEAPON_ORDER, type HudSnapshot, type TargetedSquadInfo, type WeaponId } from '../types/combat';
+import { buildPlanetArena, type BoxCollider, type RampCollider } from './LevelBuilder';
 import { EffectsManager } from './EffectsManager';
 import { EnemyManager } from './EnemyManager';
 import { WeaponSystem } from './WeaponSystem';
@@ -10,11 +11,18 @@ import { soundEngine } from '../engine/audio';
 export interface ArenaCallbacks {
   onHudUpdate: (snapshot: HudSnapshot) => void;
   onRequestDecode: (squad: TargetedSquadInfo) => void;
+  onWeaponChange: (weaponId: WeaponId) => void;
   onMissionComplete: () => void;
   onPauseRequest: () => void;
 }
 
 export interface ArenaOptions {
+  planetId: PlanetId;
+  missionType: MissionType;
+  equippedWeapon: WeaponId;
+  unlockedWeapons: WeaponId[];
+  blasterSkinHex?: number;
+  overShield: boolean;
   zenMode: boolean;
   calmMotion: boolean;
   touchAimAssist: boolean;
@@ -45,8 +53,8 @@ export class ArenaEngine {
   private missionEnded = false;
 
   // Halo-inspired recharging shield & armor
-  private shield = 100;
-  private readonly maxShield = 100;
+  private shield: number;
+  private readonly maxShield: number;
   private armorCells = 3;
   private readonly maxArmorCells = 3;
   private timeSinceHit = 10;
@@ -59,11 +67,15 @@ export class ArenaEngine {
   private respawnBannerTimer = 0;
   private pointerLocked = false;
   private lastTargetedSquad: TargetedSquadInfo | null = null;
+  private equippedWeapon: WeaponId;
 
   constructor(container: HTMLElement, callbacks: ArenaCallbacks, options: ArenaOptions) {
     this.container = container;
     this.callbacks = callbacks;
     this.options = options;
+    this.equippedWeapon = options.equippedWeapon;
+    this.maxShield = options.overShield ? 150 : 100;
+    this.shield = this.maxShield;
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(
@@ -79,7 +91,7 @@ export class ArenaEngine {
     this.renderer.setSize(container.clientWidth, container.clientHeight);
     container.appendChild(this.renderer.domElement);
 
-    const built = buildAddaraLandingZone(this.scene);
+    const built = buildPlanetArena(this.scene, options.planetId, options.missionType);
     this.colliders = built.colliders;
     this.ramps = built.ramps;
     this.arenaRadius = built.arenaRadius;
@@ -89,11 +101,19 @@ export class ArenaEngine {
     this.enemies = new EnemyManager(
       this.scene,
       this.effects,
+      options.planetId,
+      options.missionType,
       this.colliders,
       this.ramps,
       this.arenaRadius,
     );
-    this.weapon = new WeaponSystem(this.scene, this.camera);
+    this.weapon = new WeaponSystem(
+      this.scene,
+      this.camera,
+      this.effects,
+      options.equippedWeapon,
+      options.blasterSkinHex,
+    );
     this.player = new PlayerController(built.spawnPoint);
 
     this.bindEvents();
@@ -102,8 +122,27 @@ export class ArenaEngine {
     this.loop(this.lastTime);
   }
 
-  updateOptions(options: ArenaOptions) {
-    this.options = options;
+  updateOptions(partial: Partial<ArenaOptions>) {
+    this.options = { ...this.options, ...partial };
+    if (partial.equippedWeapon && partial.equippedWeapon !== this.equippedWeapon) {
+      this.switchWeapon(partial.equippedWeapon);
+    }
+  }
+
+  switchWeapon(weaponId: WeaponId) {
+    if (!this.options.unlockedWeapons.includes(weaponId)) return;
+    this.equippedWeapon = weaponId;
+    this.weapon.setWeapon(weaponId);
+    this.callbacks.onWeaponChange(weaponId);
+    this.emitHud();
+  }
+
+  cycleWeapon(dir: 1 | -1 = 1) {
+    const unlocked = WEAPON_ORDER.filter((id) => this.options.unlockedWeapons.includes(id));
+    if (unlocked.length <= 1) return;
+    const idx = unlocked.indexOf(this.equippedWeapon);
+    const next = unlocked[(idx + dir + unlocked.length) % unlocked.length];
+    this.switchWeapon(next);
   }
 
   setPaused(paused: boolean) {
@@ -124,9 +163,7 @@ export class ArenaEngine {
       try {
         const result = this.renderer.domElement.requestPointerLock() as unknown as Promise<void> | undefined;
         if (result && typeof result.catch === 'function') {
-          result.catch(() => {
-            // Ignore pointer lock rejection when document is unfocused or embedded
-          });
+          result.catch(() => {});
         }
       } catch {
         // Ignore on touch devices
@@ -160,7 +197,7 @@ export class ArenaEngine {
       const sq = this.enemies.squads.get(enemy.squadId);
       if (!sq || !sq.shieldLocked) continue;
       const d = enemy.group.position.distanceTo(this.player.position);
-      if (d < bestDist && d < 36) {
+      if (d < bestDist && d < 46) {
         bestDist = d;
         bestSquadId = sq.squadId;
       }
@@ -175,18 +212,16 @@ export class ArenaEngine {
       aliveCount,
       shieldLocked: sq.shieldLocked,
       problemSeed: sq.problemSeed,
+      isBoss: sq.isBossSquad,
     };
   }
 
-  // Touch bridge methods
   setTouchMove(x: number, y: number) {
     this.player.setTouchMove(x, y);
   }
 
   applyTouchLook(dx: number, dy: number) {
-    if (!this.paused) {
-      this.player.applyLookDelta(dx, dy, 0.0042);
-    }
+    if (!this.paused) this.player.applyLookDelta(dx, dy, 0.0042);
   }
 
   setTouchFiring(firing: boolean) {
@@ -212,11 +247,23 @@ export class ArenaEngine {
       this.triggerDecodeFromHud();
       return;
     }
+    if (e.code.startsWith('Digit')) {
+      const num = parseInt(e.code.replace('Digit', ''), 10);
+      if (num >= 1 && num <= WEAPON_ORDER.length) {
+        this.switchWeapon(WEAPON_ORDER[num - 1]);
+        return;
+      }
+    }
     this.player.onKeyDown(e.code);
   };
 
   private onKeyUp = (e: KeyboardEvent) => {
     this.player.onKeyUp(e.code);
+  };
+
+  private onWheel = (e: WheelEvent) => {
+    if (this.paused || !this.pointerLocked) return;
+    this.cycleWeapon(e.deltaY > 0 ? 1 : -1);
   };
 
   private onMouseMove = (e: MouseEvent) => {
@@ -239,15 +286,11 @@ export class ArenaEngine {
   };
 
   private onMouseUp = (e: MouseEvent) => {
-    if (e.button === 0) {
-      this.player.isFiring = false;
-    }
+    if (e.button === 0) this.player.isFiring = false;
   };
 
   private onContextMenu = (e: MouseEvent) => {
-    if (e.target === this.renderer.domElement) {
-      e.preventDefault();
-    }
+    if (e.target === this.renderer.domElement) e.preventDefault();
   };
 
   private onPointerLockChange = () => {
@@ -255,7 +298,6 @@ export class ArenaEngine {
     this.pointerLocked = document.pointerLockElement === this.renderer.domElement;
     if (!this.pointerLocked) {
       this.player.clearInputs();
-      // Pressing Esc exits Pointer Lock in browsers — auto-pause so player never gets shot while inactive!
       if (wasLocked && !this.paused && !this.missionEnded) {
         this.setPaused(true);
         this.callbacks.onPauseRequest();
@@ -275,6 +317,7 @@ export class ArenaEngine {
   private bindEvents() {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
+    window.addEventListener('wheel', this.onWheel, { passive: true });
     window.addEventListener('mousemove', this.onMouseMove);
     window.addEventListener('mousedown', this.onMouseDown);
     window.addEventListener('mouseup', this.onMouseUp);
@@ -285,7 +328,6 @@ export class ArenaEngine {
 
   private handlePlayerHit(damage: number) {
     if (this.options.zenMode) {
-      // In Zen Mode, shield absorbs hits gently and never drops player
       this.shield = Math.max(25, this.shield - damage * 0.5);
       this.timeSinceHit = 0;
       this.damageFlash = 0.25;
@@ -303,7 +345,6 @@ export class ArenaEngine {
     } else {
       this.armorCells = Math.max(0, this.armorCells - 1);
       if (this.armorCells <= 0) {
-        // Gentle Drop-Pod Stabilizer respawn at nearest checkpoint (no harsh Game Over!)
         this.shield = this.maxShield;
         this.armorCells = this.maxArmorCells;
         const cp = this.getBestCheckpoint();
@@ -333,7 +374,9 @@ export class ArenaEngine {
     let bestDot = 0.965;
     for (const enemy of this.enemies.enemies) {
       if (!enemy.alive) continue;
-      const center = enemy.group.position.clone().add(new THREE.Vector3(0, 1.35, 0));
+      const center = enemy.group.position
+        .clone()
+        .add(new THREE.Vector3(0, enemy.isBoss ? 2.8 : 1.35, 0));
       const dir = center.clone().sub(camPos).normalize();
       const dot = camDir.dot(dir);
       if (dot > bestDot) {
@@ -353,7 +396,6 @@ export class ArenaEngine {
       this.elapsed += dt;
       this.timeSinceHit += dt;
 
-      // Halo-style shield recharge after 3s out of fire
       const rechargeDelay = this.options.zenMode ? 1.5 : 3.0;
       if (this.timeSinceHit >= rechargeDelay && this.shield < this.maxShield) {
         if (!this.wasRecharging) {
@@ -365,7 +407,6 @@ export class ArenaEngine {
         this.wasRecharging = false;
       }
 
-      // Decay HUD flashes
       this.deflectFlash = Math.max(0, this.deflectFlash - dt * 2.2);
       this.damageFlash = Math.max(0, this.damageFlash - dt * 2.0);
       this.empFlash = Math.max(0, this.empFlash - dt * 1.6);
@@ -374,25 +415,23 @@ export class ArenaEngine {
         if (this.respawnBannerTimer <= 0) this.respawnBanner = null;
       }
 
-      // Build solid enemy colliders for alive aliens
       const enemyColliders: EnemyCollider[] = [];
       for (const enemy of this.enemies.enemies) {
         if (!enemy.alive) continue;
         const squad = this.enemies.squads.get(enemy.squadId);
         const shieldLocked = Boolean(squad?.shieldLocked);
-        const baseRadius = enemy.isBrute ? 1.05 : 0.8;
+        const baseRadius = enemy.isBoss ? 2.8 : enemy.isBrute ? 1.05 : 0.8;
         enemyColliders.push({
           x: enemy.group.position.x,
           z: enemy.group.position.z,
           minY: enemy.group.position.y,
-          maxY: enemy.group.position.y + (enemy.isBrute ? 2.8 : 2.3),
-          radius: shieldLocked ? baseRadius + 0.35 : baseRadius,
+          maxY: enemy.group.position.y + (enemy.isBoss ? 5.5 : enemy.isBrute ? 2.8 : 2.3),
+          radius: shieldLocked ? baseRadius + 0.4 : baseRadius,
           shieldLocked,
           colorHex: squad?.colorHex ?? 0xf59e0b,
         });
       }
 
-      // Update player & firing
       this.player.update(
         dt,
         this.camera,
@@ -411,7 +450,6 @@ export class ArenaEngine {
         this.weapon.tryFire(now, assist);
       }
 
-      // Update weapons, enemies, and particle effects
       this.weapon.update(
         dt,
         this.elapsed,
@@ -420,11 +458,12 @@ export class ArenaEngine {
         this.enemies,
         this.colliders,
         this.ramps,
+        this.arenaRadius,
         () => {
           this.deflectFlash = 0.85;
         },
       );
-      // On desktop, don't let enemies shoot the player until mouse aim is locked (controls active)
+
       const controlsActive = this.pointerLocked || this.options.touchAimAssist;
       if (controlsActive) {
         this.enemies.update(
@@ -440,10 +479,8 @@ export class ArenaEngine {
       }
       this.effects.update(dt);
 
-      // Update targeted squad
       this.lastTargetedSquad = this.enemies.getTargetedSquad(this.camera);
 
-      // Check mission victory
       const stats = this.enemies.getStats();
       if (stats.enemiesRemaining === 0 && !this.missionEnded) {
         this.missionEnded = true;
@@ -452,7 +489,6 @@ export class ArenaEngine {
         this.callbacks.onMissionComplete();
       }
 
-      // Emit throttled HUD snapshot (~15Hz)
       this.hudEmitTimer += dt;
       if (this.hudEmitTimer >= 0.065) {
         this.hudEmitTimer = 0;
@@ -476,6 +512,8 @@ export class ArenaEngine {
       squadsRemaining: stats.squadsRemaining,
       squadsTotal: stats.squadsTotal,
       targetedSquad: this.lastTargetedSquad,
+      boss: this.enemies.getBossHudInfo(),
+      equippedWeapon: this.equippedWeapon,
       deflectFlash: this.deflectFlash,
       damageFlash: this.damageFlash,
       empFlash: this.empFlash,
@@ -488,6 +526,7 @@ export class ArenaEngine {
     if (this.rafId !== null) cancelAnimationFrame(this.rafId);
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
+    window.removeEventListener('wheel', this.onWheel);
     window.removeEventListener('mousemove', this.onMouseMove);
     window.removeEventListener('mousedown', this.onMouseDown);
     window.removeEventListener('mouseup', this.onMouseUp);

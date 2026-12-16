@@ -1,7 +1,9 @@
 import { create } from 'zustand';
 import type { CpaTier, GradeLevel, Operation, PlanetId } from '../types/curriculum';
+import type { WeaponId } from '../types/combat';
 import { CAMPAIGN_BEATS } from '../curriculum/planets';
-import { db } from './db';
+import { COSMETICS, type CosmeticCategory } from '../curriculum/cosmetics';
+import { db, type ArmoryState } from './db';
 import {
   applyMasteryAttempt,
   createInitialMastery,
@@ -12,6 +14,7 @@ import {
 export type ScreenId =
   | 'title'
   | 'galaxy_map'
+  | 'armory'
   | 'star_map'
   | 'transmission_decoder'
   | 'cargo_packer'
@@ -25,6 +28,7 @@ export interface MissionStats {
   holoScannerUses: number;
   crystalsEarned: number;
   highestTierUsed: CpaTier;
+  unlockedWeaponId: WeaponId | null;
 }
 
 interface GameState {
@@ -36,6 +40,9 @@ interface GameState {
   planetProgress: Record<PlanetId, number>; // -1..5
   overShieldReady: boolean;
   starCrystals: number;
+  unlockedWeapons: WeaponId[];
+  equippedWeapon: WeaponId;
+  armory: ArmoryState;
   zenMode: boolean;
   readAloud: boolean;
   calmMotion: boolean;
@@ -47,6 +54,8 @@ interface GameState {
   hydrate: () => Promise<void>;
   setScreen: (screen: ScreenId) => void;
   setGrade: (grade: GradeLevel) => void;
+  setEquippedWeapon: (weaponId: WeaponId) => void;
+  buyOrEquipCosmetic: (cosmeticId: string, category: CosmeticCategory) => boolean;
   selectPlanetAndBeat: (planetId: PlanetId, beatIndex: number) => void;
   completeCurrentBeat: (bonusCrystals?: number, grantOverShield?: boolean) => void;
   advanceToNextBeat: () => void;
@@ -78,6 +87,7 @@ const initialStats: MissionStats = {
   holoScannerUses: 0,
   crystalsEarned: 0,
   highestTierUsed: 'abstract',
+  unlockedWeaponId: null,
 };
 
 const initialProgress: Record<PlanetId, number> = {
@@ -85,6 +95,21 @@ const initialProgress: Record<PlanetId, number> = {
   subterra: -1,
   multiplix: -1,
   dividia: -1,
+};
+
+const initialArmory: ArmoryState = {
+  armorId: 'armor_olive',
+  visorId: 'visor_gold',
+  blasterSkinId: 'blaster_slate',
+  novaId: 'nova_cyan',
+  unlockedCosmeticIds: ['armor_olive', 'visor_gold', 'blaster_slate', 'nova_cyan'],
+};
+
+const PLANET_WEAPON_REWARD: Record<PlanetId, WeaponId> = {
+  addara: 'plasma_pistol',
+  subterra: 'scatter_blaster',
+  multiplix: 'emp_launcher',
+  dividia: 'prism_carbine',
 };
 
 function screenForBeat(beatIndex: number): ScreenId {
@@ -101,15 +126,16 @@ function persistPilot(state: GameState) {
       grade: state.grade,
       starCrystals: state.starCrystals,
       planetProgress: state.planetProgress,
+      unlockedWeapons: state.unlockedWeapons,
+      equippedWeapon: state.equippedWeapon,
+      armory: state.armory,
       zenMode: state.zenMode,
       readAloud: state.readAloud,
       calmMotion: state.calmMotion,
       dyslexiaFont: state.dyslexiaFont,
       updatedAt: Date.now(),
     })
-    .catch(() => {
-      // Ignore IndexedDB failures in private browsing/test envs
-    });
+    .catch(() => {});
 }
 
 export const useGameStore = create<GameState>((set, get) => ({
@@ -121,6 +147,9 @@ export const useGameStore = create<GameState>((set, get) => ({
   planetProgress: { ...initialProgress },
   overShieldReady: false,
   starCrystals: 0,
+  unlockedWeapons: ['pulse_rifle'],
+  equippedWeapon: 'pulse_rifle',
+  armory: { ...initialArmory },
   zenMode: false,
   readAloud: true,
   calmMotion: false,
@@ -144,6 +173,9 @@ export const useGameStore = create<GameState>((set, get) => ({
           grade: pilot.grade,
           starCrystals: pilot.starCrystals,
           planetProgress: { ...initialProgress, ...pilot.planetProgress },
+          unlockedWeapons: pilot.unlockedWeapons?.length ? pilot.unlockedWeapons : ['pulse_rifle'],
+          equippedWeapon: pilot.equippedWeapon ?? 'pulse_rifle',
+          armory: pilot.armory ? { ...initialArmory, ...pilot.armory } : { ...initialArmory },
           zenMode: pilot.zenMode,
           readAloud: pilot.readAloud,
           calmMotion: pilot.calmMotion,
@@ -165,6 +197,43 @@ export const useGameStore = create<GameState>((set, get) => ({
     persistPilot(get());
   },
 
+  setEquippedWeapon: (weaponId) => {
+    const { unlockedWeapons } = get();
+    if (!unlockedWeapons.includes(weaponId)) return;
+    set({ equippedWeapon: weaponId });
+    persistPilot(get());
+  },
+
+  buyOrEquipCosmetic: (cosmeticId, category) => {
+    const item = COSMETICS.find((c) => c.id === cosmeticId);
+    if (!item) return false;
+    const { armory, starCrystals } = get();
+    const alreadyOwned = armory.unlockedCosmeticIds.includes(cosmeticId);
+
+    if (!alreadyOwned && starCrystals < item.cost) {
+      return false;
+    }
+
+    const nextArmory: ArmoryState = {
+      ...armory,
+      unlockedCosmeticIds: alreadyOwned
+        ? armory.unlockedCosmeticIds
+        : [...armory.unlockedCosmeticIds, cosmeticId],
+    };
+
+    if (category === 'armor') nextArmory.armorId = cosmeticId;
+    if (category === 'visor') nextArmory.visorId = cosmeticId;
+    if (category === 'blaster') nextArmory.blasterSkinId = cosmeticId;
+    if (category === 'nova') nextArmory.novaId = cosmeticId;
+
+    set({
+      armory: nextArmory,
+      starCrystals: alreadyOwned ? starCrystals : starCrystals - item.cost,
+    });
+    persistPilot(get());
+    return true;
+  },
+
   selectPlanetAndBeat: (planetId, beatIndex) => {
     const clamped = Math.max(0, Math.min(CAMPAIGN_BEATS.length - 1, beatIndex));
     set({
@@ -182,13 +251,27 @@ export const useGameStore = create<GameState>((set, get) => ({
         ...s.planetProgress,
         [s.activePlanet]: Math.max(prevBest, s.activeBeatIndex),
       };
+
+      // Unlock signature planet blaster upon clearing Mission 3 (Boss Citadel, index 5)
+      let nextUnlockedWeapons = s.unlockedWeapons;
+      let unlockedWeaponId: WeaponId | null = null;
+      if (s.activeBeatIndex === 5) {
+        const reward = PLANET_WEAPON_REWARD[s.activePlanet];
+        if (!s.unlockedWeapons.includes(reward)) {
+          nextUnlockedWeapons = [...s.unlockedWeapons, reward];
+          unlockedWeaponId = reward;
+        }
+      }
+
       return {
         planetProgress: nextProgress,
         starCrystals: s.starCrystals + bonusCrystals,
-        overShieldReady: grantOverShield ? true : s.overShieldReady,
+        unlockedWeapons: nextUnlockedWeapons,
+        overShieldReady: grantOverShield ? true : s.activeBeatIndex === 5 ? false : s.overShieldReady,
         missionStats: {
           ...s.missionStats,
           crystalsEarned: s.missionStats.crystalsEarned + bonusCrystals,
+          unlockedWeaponId,
         },
       };
     });

@@ -1,6 +1,7 @@
 import React from 'react';
-import { ArrowRight, Award, Compass, RotateCcw, Sparkles } from 'lucide-react';
+import { ArrowRight, Award, Compass, Crosshair, RotateCcw, Sparkles } from 'lucide-react';
 import { CAMPAIGN_BEATS, PLANET_MAP } from '../../curriculum/planets';
+import { WEAPONS } from '../../types/combat';
 import { useGameStore } from '../../store/gameStore';
 
 interface MissionCompleteScreenProps {
@@ -65,6 +66,13 @@ export const MissionCompleteScreen: React.FC<MissionCompleteScreenProps> = ({
             </div>
           </div>
         </div>
+
+        {missionStats.unlockedWeaponId && (
+          <div className="w-full rounded-2xl bg-cyan-950/80 border-2 border-cyan-400 px-4 py-3 flex items-center justify-center gap-2.5 text-cyan-200 font-black text-sm">
+            <Crosshair className="w-5 h-5 text-amber-300" />
+            New Blaster Unlocked: {WEAPONS[missionStats.unlockedWeaponId].name}!
+          </div>
+        )}
 
         <div className="text-xs text-slate-400">
           Total Star Crystals Banked: <strong className="text-amber-300">{starCrystals}</strong>

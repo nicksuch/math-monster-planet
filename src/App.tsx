@@ -2,9 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArenaEngine } from './game3d/ArenaEngine';
 import type { HudSnapshot, TargetedSquadInfo } from './types/combat';
 import { CAMPAIGN_BEATS, PLANET_MAP } from './curriculum/planets';
+import { getCosmeticById } from './curriculum/cosmetics';
 import { useGameStore } from './store/gameStore';
 import { TitleScreen } from './components/screens/TitleScreen';
 import { GalaxyMapScreen } from './components/screens/GalaxyMapScreen';
+import { SpartanArmoryScreen } from './components/armory/SpartanArmoryScreen';
 import { MissionCompleteScreen } from './components/screens/MissionCompleteScreen';
 import { StarMapNavigation } from './components/transitions/StarMapNavigation';
 import { TransmissionDecoder } from './components/transitions/TransmissionDecoder';
@@ -24,6 +26,8 @@ const INITIAL_HUD: HudSnapshot = {
   squadsRemaining: 4,
   squadsTotal: 4,
   targetedSquad: null,
+  boss: null,
+  equippedWeapon: 'pulse_rifle',
   deflectFlash: 0,
   damageFlash: 0,
   empFlash: 0,
@@ -39,17 +43,24 @@ const MissionArenaView: React.FC<{ onExitToMap: () => void }> = ({ onExitToMap }
     grade,
     activePlanet,
     activeBeatIndex,
+    equippedWeapon,
+    unlockedWeapons,
+    armory,
+    overShieldReady,
     zenMode,
     readAloud,
     calmMotion,
     showTouchControls,
     setScreen,
+    setEquippedWeapon,
     completeCurrentBeat,
     recordMathOutcome,
   } = useGameStore();
 
   const planet = PLANET_MAP[activePlanet];
   const beat = CAMPAIGN_BEATS[activeBeatIndex];
+  const missionType = beat?.kind === 'mission' ? beat.type : 'landing_zone';
+  const blasterSkin = getCosmeticById(armory.blasterSkinId);
 
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
   const [activeSquad, setActiveSquad] = useState<TargetedSquadInfo | null>(null);
@@ -64,8 +75,9 @@ const MissionArenaView: React.FC<{ onExitToMap: () => void }> = ({ onExitToMap }
       {
         onHudUpdate: (snapshot) => setHud(snapshot),
         onRequestDecode: (squad) => setActiveSquad(squad),
+        onWeaponChange: (wId) => setEquippedWeapon(wId),
         onMissionComplete: () => {
-          completeCurrentBeat(35);
+          completeCurrentBeat(missionType === 'boss_citadel' ? 80 : 35);
           setScreen('victory');
         },
         onPauseRequest: () => {
@@ -74,6 +86,12 @@ const MissionArenaView: React.FC<{ onExitToMap: () => void }> = ({ onExitToMap }
         },
       },
       {
+        planetId: activePlanet,
+        missionType,
+        equippedWeapon,
+        unlockedWeapons,
+        blasterSkinHex: blasterSkin.hexNum,
+        overShield: overShieldReady,
         zenMode,
         calmMotion,
         touchAimAssist: showTouchControls,
@@ -94,8 +112,10 @@ const MissionArenaView: React.FC<{ onExitToMap: () => void }> = ({ onExitToMap }
       zenMode,
       calmMotion,
       touchAimAssist: showTouchControls,
+      equippedWeapon,
+      unlockedWeapons,
     });
-  }, [zenMode, calmMotion, showTouchControls]);
+  }, [zenMode, calmMotion, showTouchControls, equippedWeapon, unlockedWeapons]);
 
   const handleResume = () => {
     setPausedMenu(false);
@@ -113,7 +133,9 @@ const MissionArenaView: React.FC<{ onExitToMap: () => void }> = ({ onExitToMap }
         hud={hud}
         planetName={planet.name}
         missionTitle={beat?.title ?? 'Mission 1'}
+        unlockedWeapons={unlockedWeapons}
         showTouchControls={showTouchControls}
+        onSelectWeapon={(wId) => engineRef.current?.switchWeapon(wId)}
         onRequestDecode={() => engineRef.current?.triggerDecodeFromHud()}
         onPause={() => {
           engineRef.current?.setPaused(true);
@@ -147,7 +169,7 @@ const MissionArenaView: React.FC<{ onExitToMap: () => void }> = ({ onExitToMap }
               correct: true,
               usedScanner,
               tier,
-              squadSize: activeSquad.aliveCount,
+              squadSize: activeSquad.isBoss ? 5 : activeSquad.aliveCount,
             });
             const squadId = activeSquad.squadId;
             setActiveSquad(null);
@@ -235,6 +257,7 @@ export const App: React.FC = () => {
         />
       )}
       {screen === 'galaxy_map' && <GalaxyMapScreen />}
+      {screen === 'armory' && <SpartanArmoryScreen />}
       {screen === 'star_map' && <StarMapNavigation />}
       {screen === 'transmission_decoder' && <TransmissionDecoder />}
       {screen === 'cargo_packer' && <CargoBayPacker />}
