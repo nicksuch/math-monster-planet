@@ -21,7 +21,7 @@ export const MissionCompleteScreen: React.FC<MissionCompleteScreenProps> = ({
 
   return (
     <div
-      className={`min-h-full w-full bg-gradient-to-b ${planet.bgGradient} flex items-center justify-center p-4`}
+      className={`h-full w-full overflow-y-auto touch-pan-y bg-gradient-to-b ${planet.bgGradient} flex items-start sm:items-center justify-center p-4`}
     >
       <div className="w-full max-w-lg rounded-3xl bg-slate-900/95 border-2 border-emerald-400/50 shadow-2xl p-6 sm:p-8 text-center flex flex-col items-center gap-5">
         <div className="w-16 h-16 rounded-2xl bg-emerald-500/20 border border-emerald-400 flex items-center justify-center">

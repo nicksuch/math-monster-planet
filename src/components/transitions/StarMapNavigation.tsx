@@ -80,7 +80,7 @@ export const StarMapNavigation: React.FC = () => {
 
   return (
     <div
-      className={`min-h-full w-full overflow-y-auto bg-gradient-to-b ${planet.bgGradient} flex items-center justify-center p-4 sm:p-6`}
+      className={`h-full w-full overflow-y-auto touch-pan-y bg-gradient-to-b ${planet.bgGradient} flex items-start sm:items-center justify-center p-4 sm:p-6`}
     >
       <div className="w-full max-w-2xl rounded-3xl bg-slate-900/95 border-2 border-cyan-400/40 shadow-2xl p-6 sm:p-8 flex flex-col gap-5">
         {/* Header */}

@@ -34,7 +34,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onOpenGalaxyMap, onQui
   } = useGameStore();
 
   return (
-    <div className="min-h-full w-full overflow-y-auto bg-gradient-to-b from-slate-950 via-cyan-950/60 to-emerald-950/70 flex items-center justify-center p-4 sm:p-8">
+    <div className="h-full w-full overflow-y-auto touch-pan-y bg-gradient-to-b from-slate-950 via-cyan-950/60 to-emerald-950/70 flex items-start sm:items-center justify-center p-4 sm:p-6">
       <div className="w-full max-w-2xl rounded-3xl bg-slate-900/90 border border-cyan-400/35 shadow-2xl p-6 sm:p-8 flex flex-col gap-6">
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-4">

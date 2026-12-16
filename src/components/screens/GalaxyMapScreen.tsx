@@ -15,16 +15,16 @@ export const GalaxyMapScreen: React.FC = () => {
   } = useGameStore();
 
   return (
-    <div className="min-h-full w-full overflow-y-auto bg-gradient-to-b from-slate-950 via-indigo-950/50 to-slate-950 p-4 sm:p-8">
-      <div className="max-w-5xl mx-auto flex flex-col gap-6">
+    <div className="h-full w-full overflow-y-auto touch-pan-y bg-gradient-to-b from-slate-950 via-indigo-950/50 to-slate-950 p-3 sm:p-5">
+      <div className="max-w-5xl mx-auto flex flex-col gap-3.5 pb-6">
         {/* Top Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-cyan-300">
-              <Compass className="w-4 h-4" />
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-cyan-300">
+              <Compass className="w-3.5 h-3.5" />
               Galactic Campaign Map
             </div>
-            <h1 className="text-3xl sm:text-4xl font-black text-white mt-0.5">
+            <h1 className="text-2xl sm:text-3xl font-black text-white">
               Choose Your Planet
             </h1>
           </div>
@@ -45,7 +45,7 @@ export const GalaxyMapScreen: React.FC = () => {
         </div>
 
         {/* Grade Switcher */}
-        <div className="rounded-2xl bg-slate-900/90 border border-slate-800 p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="rounded-xl bg-slate-900/90 border border-slate-800 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-bold uppercase tracking-wider text-cyan-300">
             Active Math Grade (Scales All 4 Planets):
           </span>
@@ -54,7 +54,7 @@ export const GalaxyMapScreen: React.FC = () => {
               <button
                 key={g}
                 onClick={() => setGrade(g)}
-                className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold border transition ${
+                className={`px-3 py-1 rounded-lg text-xs sm:text-sm font-extrabold border transition ${
                   grade === g
                     ? 'bg-cyan-500 text-slate-950 border-cyan-200'
                     : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-cyan-500/60'
@@ -67,7 +67,7 @@ export const GalaxyMapScreen: React.FC = () => {
         </div>
 
         {/* 4 Operation Planets Grid */}
-        <div className="grid md:grid-cols-2 gap-5">
+        <div className="grid md:grid-cols-2 gap-3.5">
           {PLANETS.map((planet) => {
             const bestCompleted = planetProgress[planet.id] ?? -1;
             const nextBeat = Math.min(CAMPAIGN_BEATS.length - 1, bestCompleted + 1);
@@ -76,13 +76,13 @@ export const GalaxyMapScreen: React.FC = () => {
             return (
               <div
                 key={planet.id}
-                className={`rounded-3xl bg-gradient-to-br ${planet.bgGradient} border-2 p-5 flex flex-col justify-between gap-4 shadow-xl`}
+                className={`rounded-2xl bg-gradient-to-br ${planet.bgGradient} border-2 p-4 flex flex-col justify-between gap-3 shadow-xl`}
                 style={{ borderColor: `${planet.accentHex}66` }}
               >
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className="text-xs font-black uppercase tracking-widest px-2.5 py-1 rounded-full bg-slate-950/70 border"
+                      className="text-[11px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-slate-950/70 border"
                       style={{ color: planet.accentHex, borderColor: `${planet.accentHex}66` }}
                     >
                       {planet.operationLabel}
@@ -92,10 +92,10 @@ export const GalaxyMapScreen: React.FC = () => {
                     </span>
                   </div>
 
-                  <h2 className="text-2xl font-black text-white">{planet.name}</h2>
-                  <p className="text-xs sm:text-sm text-slate-300">{planet.tagline}</p>
+                  <h2 className="text-xl font-black text-white">{planet.name}</h2>
+                  <p className="text-xs text-slate-300 leading-snug">{planet.tagline}</p>
 
-                  <div className="text-xs text-slate-400 flex flex-wrap gap-x-4 gap-y-1 pt-1">
+                  <div className="text-[11px] text-slate-400 flex flex-wrap gap-x-3 gap-y-0.5">
                     <span>
                       <strong className="text-slate-200">Biome:</strong> {planet.biome}
                     </span>
@@ -135,7 +135,7 @@ export const GalaxyMapScreen: React.FC = () => {
                 {/* Primary Launch CTA */}
                 <button
                   onClick={() => selectPlanetAndBeat(planet.id, nextBeat)}
-                  className="w-full py-3 rounded-xl font-black text-sm text-slate-950 flex items-center justify-center gap-2 transition hover:brightness-110 active:scale-[0.99]"
+                  className="w-full py-2.5 rounded-xl font-black text-sm text-slate-950 flex items-center justify-center gap-2 transition hover:brightness-110 active:scale-[0.99]"
                   style={{ backgroundColor: planet.accentHex }}
                 >
                   <Play className="w-4 h-4 fill-current" />
